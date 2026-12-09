@@ -143,7 +143,8 @@
               isAdhoc: !!l.isAdhoc,
               date: l.date,
               subSummary: subSummary,
-              description: l.description || ''
+              description: l.description || '',
+              subtasks: subs.map(function (s) { return { id: s.id, name: s.name, done: !!s.done }; })
             };
           });
           var ovr = this.getOverride ? this.getOverride(ds) : null;
@@ -1692,14 +1693,24 @@
         '<span class="widget-badge-progress">' + done + ' / ' + logs.length + ' (' + pct + '%)</span>' +
         '</div>' +
         '<div class="widget-tasks-list">' +
-        logs.slice(0, 5).map(function (l) {
+        logs.map(function (l) {
           var isCompleted = l.status === 'Completed';
+          var subs = Array.isArray(l.subtasks) ? l.subtasks : [];
+          var subDone = subs.filter(function (s) { return s.done; }).length;
+          var subBadge = subs.length > 0 ? ' (' + subDone + '/' + subs.length + ')' : '';
+          var descBadge = l.description ? ' • ' + l.description : '';
+          var subRows = subs.map(function (s) {
+            return '<div class="widget-subtask-interactive" data-log-id="' + l.logId + '" data-sub-id="' + s.id + '" title="Tap to toggle subtask">' +
+              '<div class="widget-sub-check-box' + (s.done ? ' is-done' : '') + '">' + (s.done ? '✓' : '') + '</div>' +
+              '<span class="widget-sub-label' + (s.done ? ' text-strikethrough' : '') + '">' + escHtml(s.name) + '</span>' +
+            '</div>';
+          }).join('');
           return '<div class="widget-task-interactive" data-log-id="' + l.logId + '" title="Tap to toggle">' +
             '<div class="widget-check-box' + (isCompleted ? ' is-done' : '') + '">' +
             (isCompleted ? '✓' : '') +
             '</div>' +
-            '<span class="widget-task-label' + (isCompleted ? ' text-strikethrough' : '') + '">' + l.taskName + '</span>' +
-            '</div>';
+            '<span class="widget-task-label' + (isCompleted ? ' text-strikethrough' : '') + '">' + escHtml(l.taskName + subBadge + descBadge) + '</span>' +
+            '</div>' + subRows;
         }).join('') +
         '</div>' +
         '<div class="widget-progress-rail">' +
@@ -1746,6 +1757,12 @@
           e.stopPropagation();
           var logId = row.getAttribute('data-log-id');
           db.toggleTask(logId);
+        };
+      });
+      con.querySelectorAll('.widget-subtask-interactive').forEach(function (row) {
+        row.onclick = function (e) {
+          e.stopPropagation();
+          db.toggleSubtask(row.getAttribute('data-log-id'), row.getAttribute('data-sub-id'));
         };
       });
 
@@ -1925,12 +1942,53 @@
                 targetLog.status = newStatus;
                 targetLog.completionTimestamp = (newStatus === 'Completed' ? new Date().toISOString() : null);
                 if (newStatus === 'Pending') targetLog.notes = '';
+                if (Array.isArray(targetLog.subtasks) && targetLog.subtasks.length > 0) {
+                  var markAll = (newStatus === 'Completed');
+                  targetLog.subtasks.forEach(function (s) { s.done = markAll; });
+                }
                 changed = true;
               }
             }
           }
           if (typeof window.AndroidBridge.clearPendingToggles === 'function') {
             window.AndroidBridge.clearPendingToggles();
+          }
+        }
+      }
+
+      // 2b. Ingest any individual subtask toggles clicked directly on home screen widget
+      if (typeof window.AndroidBridge.getPendingSubtaskToggles === 'function') {
+        var subTogglesStr = window.AndroidBridge.getPendingSubtaskToggles();
+        if (subTogglesStr && subTogglesStr !== '{}') {
+          var subToggles = JSON.parse(subTogglesStr);
+          for (var skey in subToggles) {
+            var sval = subToggles[skey];
+            if (!sval) continue;
+            var tLog = db.logs.find(function (l) {
+              if (l.logId === sval.logId) return true;
+              if (sval.taskId && l.date === today && l.taskId === sval.taskId) return true;
+              if (sval.taskName && l.date === today && l.taskName === sval.taskName) return true;
+              return false;
+            });
+            if (tLog && Array.isArray(tLog.subtasks)) {
+              var subItem = tLog.subtasks.find(function (s) {
+                return s.id === sval.subId || (sval.subName && s.name === sval.subName);
+              });
+              if (subItem && subItem.done !== !!sval.done) {
+                subItem.done = !!sval.done;
+                changed = true;
+              }
+              var allSubDone = tLog.subtasks.length > 0 && tLog.subtasks.every(function (s) { return s.done; });
+              var desiredParentStatus = allSubDone ? 'Completed' : 'Pending';
+              if (tLog.status !== desiredParentStatus) {
+                tLog.status = desiredParentStatus;
+                tLog.completionTimestamp = allSubDone ? new Date().toISOString() : null;
+                changed = true;
+              }
+            }
+          }
+          if (typeof window.AndroidBridge.clearPendingSubtaskToggles === 'function') {
+            window.AndroidBridge.clearPendingSubtaskToggles();
           }
         }
       }

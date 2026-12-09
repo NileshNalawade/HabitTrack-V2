@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="26dp"
+    android:paddingEnd="4dp"
+    android:paddingTop="2dp"
+    android:paddingBottom="2dp">
+
+    <ImageView
+        android:id="@+id/widget_sub_btn_check"
+        android:layout_width="16dp"
+        android:layout_height="16dp"
+        android:contentDescription="Toggle Subtask"
+        android:src="@drawable/ic_circle_outline" />
+
+    <TextView
+        android:id="@+id/widget_sub_text"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="7dp"
+        android:text="Subtask Item"
+        android:textColor="#ACE1C8"
+        android:textSize="11sp"
+        android:singleLine="true"
+        android:ellipsize="end" />
+</LinearLayout>

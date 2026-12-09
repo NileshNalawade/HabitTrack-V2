@@ -11,6 +11,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+data class SubtaskItem(
+    val id: String,
+    val name: String,
+    val done: Boolean
+)
+
 data class HabitItem(
     val logId: String,
     val taskId: String = "",
@@ -19,7 +25,8 @@ data class HabitItem(
     val isAdhoc: Boolean = false,
     val isSkipped: Boolean = false,
     val subSummary: String = "",
-    val description: String = ""
+    val description: String = "",
+    val subtasks: List<SubtaskItem> = emptyList()
 )
 
 data class HabitSummary(
@@ -35,6 +42,7 @@ object WidgetDataHelper {
     private const val KEY_DAY_TYPE = "cached_day_type"
     private const val KEY_DATE = "cached_date"
     private const val KEY_PENDING_TOGGLES = "pending_toggles"
+    private const val KEY_PENDING_SUBTASK_TOGGLES = "pending_subtask_toggles"
     private const val KEY_PENDING_EXPENSES = "pending_expenses"
     private const val KEY_PENDING_ADHOC = "pending_adhoc_tasks"
     private const val KEY_PENDING_DAY_TYPE = "pending_day_type"
@@ -44,9 +52,7 @@ object WidgetDataHelper {
     }
 
     /**
-     * Retrieves today's habits. Automatically checks if the date rolled over to a new day:
-     * - Discards yesterday's "Today Only" (adhoc) tasks so they never leak into the next day.
-     * - Resets recurring daily habits to "Pending" and resets day type to "Normal".
+     * Retrieves today's habits and subtasks. Automatically resets on date rollover.
      */
     fun getTodayHabitSummary(context: Context): HabitSummary {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -67,7 +73,6 @@ object WidgetDataHelper {
                     val obj = array.getJSONObject(i)
                     val isAdhoc = obj.optBoolean("isAdhoc", false)
 
-                    // On a new day, discard any "Today Only" (adhoc) tasks from yesterday
                     if (isNewDay && isAdhoc) {
                         continue
                     }
@@ -76,12 +81,34 @@ object WidgetDataHelper {
                     val taskId = obj.optString("taskId", "")
                     val name = obj.optString("taskName", "Habit")
 
-                    // On a new day, reset recurring habits to Pending
                     val status = if (isNewDay) {
                         obj.put("status", "Pending")
                         "Pending"
                     } else {
                         obj.optString("status", "Pending")
+                    }
+
+                    // Parse subtasks array
+                    val subList = mutableListOf<SubtaskItem>()
+                    val subArr = obj.optJSONArray("subtasks")
+                    if (subArr != null) {
+                        for (sIdx in 0 until subArr.length()) {
+                            val subObj = subArr.getJSONObject(sIdx)
+                            if (isNewDay) subObj.put("done", false)
+                            subList.add(
+                                SubtaskItem(
+                                    id = subObj.optString("id", "ST_$sIdx"),
+                                    name = subObj.optString("name", "Subtask"),
+                                    done = subObj.optBoolean("done", false)
+                                )
+                            )
+                        }
+                    }
+
+                    val computedSubSummary = if (subList.isNotEmpty()) {
+                        "${subList.count { it.done }}/${subList.size}"
+                    } else {
+                        obj.optString("subSummary", "")
                     }
 
                     taskList.add(
@@ -92,8 +119,9 @@ object WidgetDataHelper {
                             isCompleted = status == "Completed",
                             isAdhoc = isAdhoc,
                             isSkipped = status == "Skipped",
-                            subSummary = obj.optString("subSummary", ""),
-                            description = obj.optString("description", "")
+                            subSummary = computedSubSummary,
+                            description = obj.optString("description", ""),
+                            subtasks = subList
                         )
                     )
                     updatedArray.put(obj)
@@ -105,6 +133,7 @@ object WidgetDataHelper {
                         .putString(KEY_DATE, today)
                         .putString(KEY_DAY_TYPE, "Normal")
                         .remove(KEY_PENDING_TOGGLES)
+                        .remove(KEY_PENDING_SUBTASK_TOGGLES)
                         .remove(KEY_PENDING_DAY_TYPE)
                         .remove(KEY_PENDING_ADHOC)
                         .apply()
@@ -129,21 +158,19 @@ object WidgetDataHelper {
     }
 
     /**
-     * Saves habits, expenses, and dayType from the main web application.
-     * Safely preserves any pending widget toggles, ad-hoc tasks, and dayType changes
-     * that have not yet synced into the web app.
+     * Saves habits, expenses, and dayType from the main web application while preserving
+     * any un-ingested widget actions.
      */
     fun saveData(context: Context, habitsJson: String, expensesJson: String, dayType: String = "Normal") {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val today = getTodayDateStr()
 
-        // Preserve un-ingested pending dayType from widget if present
         val pendingDayType = prefs.getString(KEY_PENDING_DAY_TYPE, null)
         val effectiveDayType = if (!pendingDayType.isNullOrBlank()) pendingDayType else dayType
 
-        // Merge any un-ingested pending toggles from the widget into the incoming habits JSON
+        // Merge un-ingested parent toggles
         val pendingStr = prefs.getString(KEY_PENDING_TOGGLES, "{}")
-        val mergedHabitsJson = if (!pendingStr.isNullOrBlank() && pendingStr != "{}") {
+        var workingHabitsJson = if (!pendingStr.isNullOrBlank() && pendingStr != "{}") {
             try {
                 val pendingObj = JSONObject(pendingStr)
                 val habitsArray = JSONArray(habitsJson)
@@ -177,12 +204,43 @@ object WidgetDataHelper {
             habitsJson
         }
 
-        // Also merge any un-ingested pending adhoc tasks into incoming habits JSON
+        // Merge un-ingested subtask toggles
+        val pendingSubStr = prefs.getString(KEY_PENDING_SUBTASK_TOGGLES, "{}")
+        if (!pendingSubStr.isNullOrBlank() && pendingSubStr != "{}") {
+            try {
+                val subMap = JSONObject(pendingSubStr)
+                val habitsArray = JSONArray(workingHabitsJson)
+                for (i in 0 until habitsArray.length()) {
+                    val h = habitsArray.getJSONObject(i)
+                    val logId = h.optString("logId", "")
+                    val subArr = h.optJSONArray("subtasks") ?: continue
+                    var allDone = subArr.length() > 0
+                    for (sIdx in 0 until subArr.length()) {
+                        val subObj = subArr.getJSONObject(sIdx)
+                        val subId = subObj.optString("id", "")
+                        val key = "$logId|$subId"
+                        if (subMap.has(key)) {
+                            subObj.put("done", subMap.getJSONObject(key).optBoolean("done", false))
+                        }
+                        if (!subObj.optBoolean("done", false)) allDone = false
+                    }
+                    if (subArr.length() > 0) {
+                        h.put("status", if (allDone) "Completed" else "Pending")
+                        h.put("subSummary", "${(0 until subArr.length()).count { subArr.getJSONObject(it).optBoolean("done", false) }}/${subArr.length()}")
+                    }
+                }
+                workingHabitsJson = habitsArray.toString()
+            } catch (e: Exception) {
+                // ignore
+            }
+        }
+
+        // Merge un-ingested adhoc tasks
         val finalHabitsJson = try {
             val pendingAdHocStr = prefs.getString(KEY_PENDING_ADHOC, "[]")
             if (!pendingAdHocStr.isNullOrBlank() && pendingAdHocStr != "[]") {
                 val pendingArr = JSONArray(pendingAdHocStr)
-                val curArr = JSONArray(mergedHabitsJson)
+                val curArr = JSONArray(workingHabitsJson)
                 for (p in 0 until pendingArr.length()) {
                     val pObj = pendingArr.getJSONObject(p)
                     val pLogId = pObj.optString("logId", "")
@@ -193,16 +251,14 @@ object WidgetDataHelper {
                             break
                         }
                     }
-                    if (!found) {
-                        curArr.put(pObj)
-                    }
+                    if (!found) curArr.put(pObj)
                 }
                 curArr.toString()
             } else {
-                mergedHabitsJson
+                workingHabitsJson
             }
         } catch (e: Exception) {
-            mergedHabitsJson
+            workingHabitsJson
         }
 
         prefs.edit()
@@ -271,8 +327,7 @@ object WidgetDataHelper {
     }
 
     /**
-     * Toggles a habit directly from the widget and registers a pending toggle
-     * so that the main app syncs the checked status when opened!
+     * Toggles a habit directly from the widget and updates any subtasks inside it.
      */
     fun toggleHabit(context: Context, logId: String) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -284,6 +339,7 @@ object WidgetDataHelper {
             var newStatus = "Pending"
             var matchedTaskId = ""
             var matchedTaskName = ""
+            var matchedObj: JSONObject? = null
 
             for (i in 0 until array.length()) {
                 val obj = array.getJSONObject(i)
@@ -297,16 +353,25 @@ object WidgetDataHelper {
                     obj.put("status", newStatus)
                     matchedTaskId = currTaskId
                     matchedTaskName = currTaskName
+                    matchedObj = obj
+
+                    val subArr = obj.optJSONArray("subtasks")
+                    if (subArr != null && subArr.length() > 0) {
+                        val markAll = (newStatus == "Completed")
+                        for (sIdx in 0 until subArr.length()) {
+                            subArr.getJSONObject(sIdx).put("done", markAll)
+                        }
+                        obj.put("subSummary", "${if (markAll) subArr.length() else 0}/${subArr.length()}")
+                    }
                     break
                 }
             }
 
-            // Save updated habits JSON and ensure KEY_DATE is today
             val editor = prefs.edit()
             editor.putString(KEY_HABITS, array.toString())
             editor.putString(KEY_DATE, today)
 
-            // Record in pending_toggles so MainActivity updates its local storage!
+            // Record in pending_toggles
             val pendingStr = prefs.getString(KEY_PENDING_TOGGLES, "{}")
             val pendingObj = try { JSONObject(pendingStr ?: "{}") } catch (e: Exception) { JSONObject() }
             val itemInfo = JSONObject().apply {
@@ -320,6 +385,28 @@ object WidgetDataHelper {
             if (matchedTaskName.isNotEmpty()) pendingObj.put(matchedTaskName, itemInfo)
             editor.putString(KEY_PENDING_TOGGLES, pendingObj.toString())
 
+            // Also record subtask states if parent had subtasks
+            val subArr = matchedObj?.optJSONArray("subtasks")
+            if (subArr != null && subArr.length() > 0) {
+                val pendingSubStr = prefs.getString(KEY_PENDING_SUBTASK_TOGGLES, "{}")
+                val pendingSubObj = try { JSONObject(pendingSubStr ?: "{}") } catch (e: Exception) { JSONObject() }
+                for (sIdx in 0 until subArr.length()) {
+                    val s = subArr.getJSONObject(sIdx)
+                    val sId = s.optString("id", "")
+                    if (sId.isNotEmpty()) {
+                        pendingSubObj.put("$logId|$sId", JSONObject().apply {
+                            put("logId", logId)
+                            put("taskId", matchedTaskId)
+                            put("taskName", matchedTaskName)
+                            put("subId", sId)
+                            put("subName", s.optString("name", ""))
+                            put("done", s.optBoolean("done", false))
+                        })
+                    }
+                }
+                editor.putString(KEY_PENDING_SUBTASK_TOGGLES, pendingSubObj.toString())
+            }
+
             editor.apply()
         } catch (e: Exception) {
             e.printStackTrace()
@@ -327,8 +414,77 @@ object WidgetDataHelper {
     }
 
     /**
+     * Toggles a specific subtask directly from the home screen widget!
+     * Updates parent completion state automatically if all subtasks are checked.
+     */
+    fun toggleSubtask(context: Context, logId: String, subId: String) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val today = getTodayDateStr()
+        val habitsJson = prefs.getString(KEY_HABITS, null) ?: return
+
+        try {
+            val array = JSONArray(habitsJson)
+            var matchedDone = false
+            var matchedSubName = ""
+            var matchedTaskId = ""
+            var matchedTaskName = ""
+
+            for (i in 0 until array.length()) {
+                val obj = array.getJSONObject(i)
+                if (obj.optString("logId") == logId) {
+                    matchedTaskId = obj.optString("taskId", "")
+                    matchedTaskName = obj.optString("taskName", "")
+                    val subArr = obj.optJSONArray("subtasks") ?: break
+                    var doneCount = 0
+                    for (sIdx in 0 until subArr.length()) {
+                        val s = subArr.getJSONObject(sIdx)
+                        if (s.optString("id") == subId) {
+                            matchedDone = !s.optBoolean("done", false)
+                            s.put("done", matchedDone)
+                            matchedSubName = s.optString("name", "")
+                        }
+                        if (s.optBoolean("done", false)) doneCount++
+                    }
+                    val allDone = subArr.length() > 0 && doneCount == subArr.length()
+                    obj.put("status", if (allDone) "Completed" else "Pending")
+                    obj.put("subSummary", "$doneCount/${subArr.length()}")
+                    break
+                }
+            }
+
+            val pendingSubStr = prefs.getString(KEY_PENDING_SUBTASK_TOGGLES, "{}")
+            val pendingSubObj = try { JSONObject(pendingSubStr ?: "{}") } catch (e: Exception) { JSONObject() }
+            pendingSubObj.put("$logId|$subId", JSONObject().apply {
+                put("logId", logId)
+                put("taskId", matchedTaskId)
+                put("taskName", matchedTaskName)
+                put("subId", subId)
+                put("subName", matchedSubName)
+                put("done", matchedDone)
+            })
+
+            prefs.edit()
+                .putString(KEY_HABITS, array.toString())
+                .putString(KEY_DATE, today)
+                .putString(KEY_PENDING_SUBTASK_TOGGLES, pendingSubObj.toString())
+                .apply()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    fun getPendingSubtaskTogglesJson(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_PENDING_SUBTASK_TOGGLES, "{}") ?: "{}"
+    }
+
+    fun clearPendingSubtaskToggles(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().remove(KEY_PENDING_SUBTASK_TOGGLES).apply()
+    }
+
+    /**
      * Adds an expense directly from the widget (or quick dialog) without launching the main app.
-     * Updates widget running total immediately and stores pending expense for main app import.
      */
     fun addExpense(context: Context, item: String, amount: Double) {
         if (amount <= 0.0) return
@@ -405,10 +561,6 @@ object WidgetDataHelper {
         prefs.edit().remove(KEY_PENDING_EXPENSES).apply()
     }
 
-    /**
-     * Adds a "Today Only" (ad-hoc) task directly from the home screen widget without opening the main app.
-     * Updates widget view immediately and queues the task for main app sync.
-     */
     fun addAdHocTask(context: Context, taskName: String, notes: String = "") {
         if (taskName.isBlank()) return
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -423,6 +575,7 @@ object WidgetDataHelper {
             put("isAdhoc", true)
             put("date", today)
             put("notes", notes.trim())
+            put("subtasks", JSONArray())
         }
 
         try {

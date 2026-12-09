@@ -26,6 +26,12 @@ class WidgetActionReceiver : BroadcastReceiver() {
                 WidgetDataHelper.toggleHabit(context, logId)
                 WidgetDataHelper.refreshHabitWidget(context)
             }
+            ACTION_TOGGLE_SUBTASK -> {
+                val logId = intent.getStringExtra(EXTRA_LOG_ID) ?: return
+                val subId = intent.getStringExtra(EXTRA_SUB_ID) ?: return
+                WidgetDataHelper.toggleSubtask(context, logId, subId)
+                WidgetDataHelper.refreshHabitWidget(context)
+            }
             ACTION_CYCLE_DAY_TYPE -> {
                 val nextType = WidgetDataHelper.cycleDayType(context)
                 WidgetDataHelper.refreshHabitWidget(context)
@@ -66,6 +72,7 @@ class WidgetActionReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_TOGGLE_HABIT = "com.habittracker.ACTION_TOGGLE_HABIT"
+        const val ACTION_TOGGLE_SUBTASK = "com.habittracker.ACTION_TOGGLE_SUBTASK"
         const val ACTION_CYCLE_DAY_TYPE = "com.habittracker.ACTION_CYCLE_DAY_TYPE"
         const val ACTION_QUICK_ADD_10 = "com.habittracker.ACTION_QUICK_ADD_10"
         const val ACTION_QUICK_ADD_20 = "com.habittracker.ACTION_QUICK_ADD_20"
@@ -74,5 +81,6 @@ class WidgetActionReceiver : BroadcastReceiver() {
         const val ACTION_QUICK_ADD_200 = "com.habittracker.ACTION_QUICK_ADD_200"
         const val ACTION_QUICK_ADD_500 = "com.habittracker.ACTION_QUICK_ADD_500"
         const val EXTRA_LOG_ID = "com.habittracker.EXTRA_LOG_ID"
+        const val EXTRA_SUB_ID = "com.habittracker.EXTRA_SUB_ID"
     }
 }

@@ -108,6 +108,16 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun getPendingSubtaskToggles(): String {
+            return WidgetDataHelper.getPendingSubtaskTogglesJson(context)
+        }
+
+        @JavascriptInterface
+        fun clearPendingSubtaskToggles() {
+            WidgetDataHelper.clearPendingSubtaskToggles(context)
+        }
+
+        @JavascriptInterface
         fun getPendingExpenses(): String {
             return WidgetDataHelper.getPendingExpensesJson(context)
         }
