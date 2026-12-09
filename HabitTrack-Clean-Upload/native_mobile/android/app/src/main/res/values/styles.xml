@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Base Application Theme -->
+    <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:statusBarColor">#0A0B1A</item>
+        <item name="android:navigationBarColor">#0A0B1A</item>
+        <item name="android:windowBackground">#0A0B1A</item>
+    </style>
+
+    <!-- Full-screen Translucent Overlay Theme for Widget Popups (No title bar, no splash preview, spacious width) -->
+    <style name="Theme.QuickPopupOverlay" parent="Theme.AppCompat.NoActionBar">
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <!-- Alias kept for backward compatibility -->
+    <style name="Theme.QuickExpenseDialog" parent="Theme.QuickPopupOverlay" />
+</resources>

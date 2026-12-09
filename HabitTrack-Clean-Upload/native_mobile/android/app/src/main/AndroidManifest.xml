@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="HabitTrack"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <!-- Main App Activity (Loads full-screen offline app) -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Deep link for quick expense entry -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="habittrack" android:host="quick-add-expense" />
+            </intent-filter>
+        </activity>
+
+        <!-- Home Screen Widget 1: Habit Tracker Widget -->
+        <receiver
+            android:name=".widget.HabitWidgetProvider"
+            android:exported="true"
+            android:label="HabitTrack: Daily Habits">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/habit_widget_info" />
+        </receiver>
+
+        <!-- Home Screen Widget 2: Standalone Expense Widget -->
+        <receiver
+            android:name=".widget.ExpenseWidgetProvider"
+            android:exported="true"
+            android:label="HabitTrack: Today's Spend">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/expense_widget_info" />
+        </receiver>
+
+        <!-- Background Action Receiver for 1-Tap Widget Completion, Quick Logging & App Update Refresh -->
+        <receiver
+            android:name=".widget.WidgetActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Floating Quick Expense Dialog Activity (SingleInstance isolated task; NEVER brings MainActivity forward) -->
+        <activity
+            android:name=".widget.QuickExpenseActivity"
+            android:theme="@style/Theme.QuickPopupOverlay"
+            android:exported="false"
+            android:taskAffinity="com.habittracker.widgetpopup"
+            android:launchMode="singleInstance"
+            android:allowTaskReparenting="false"
+            android:finishOnTaskLaunch="true"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
+
+        <!-- Floating Quick Task Dialog Activity (SingleInstance isolated task; NEVER brings MainActivity forward) -->
+        <activity
+            android:name=".widget.QuickTaskActivity"
+            android:theme="@style/Theme.QuickPopupOverlay"
+            android:exported="false"
+            android:taskAffinity="com.habittracker.widgetpopup"
+            android:launchMode="singleInstance"
+            android:allowTaskReparenting="false"
+            android:finishOnTaskLaunch="true"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
+
+    </application>
+
+</manifest>

@@ -1,0 +1,290 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/popup_backdrop"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#B8050614"
+    android:clickable="true"
+    android:focusable="true">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:fillViewport="true"
+        android:overScrollMode="ifContentScrolls">
+
+        <LinearLayout
+            android:id="@+id/popup_card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="16dp"
+            android:orientation="vertical"
+            android:padding="20dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="@drawable/dialog_quick_expense_bg">
+
+            <!-- Header -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="14dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="💳 Quick Log Expense"
+                    android:textColor="#E8F5EE"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btn_dialog_close"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:text="✕"
+                    android:textColor="#ACE1C8"
+                    android:textSize="16sp"
+                    android:gravity="center"
+                    android:background="@drawable/widget_chip_bg" />
+            </LinearLayout>
+
+            <!-- Quick Preset Amount Chips -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="QUICK PRESETS"
+                android:textColor="#7899A0"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.06"
+                android:layout_marginBottom="6dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="6dp">
+
+                <TextView
+                    android:id="@+id/chip_amt_20"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:text="+₹20"
+                    android:textColor="#ACE1C8"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:background="@drawable/widget_chip_bg" />
+
+                <TextView
+                    android:id="@+id/chip_amt_50"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:text="+₹50"
+                    android:textColor="#ACE1C8"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:background="@drawable/widget_chip_bg" />
+
+                <TextView
+                    android:id="@+id/chip_amt_100"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:text="+₹100"
+                    android:textColor="#F5C842"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:background="@drawable/widget_chip_bg" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="14dp">
+
+                <TextView
+                    android:id="@+id/chip_amt_200"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:text="+₹200"
+                    android:textColor="#F5C842"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:background="@drawable/widget_chip_bg" />
+
+                <TextView
+                    android:id="@+id/chip_amt_500"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:text="+₹500"
+                    android:textColor="#FFD97A"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:background="@drawable/widget_chip_bg" />
+            </LinearLayout>
+
+            <!-- Amount Input -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="AMOUNT (₹)"
+                android:textColor="#7899A0"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.06"
+                android:layout_marginBottom="4dp" />
+
+            <EditText
+                android:id="@+id/input_expense_amount"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:inputType="numberDecimal"
+                android:hint="0.00"
+                android:textColor="#F5C842"
+                android:textColorHint="#4A6670"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:paddingLeft="14dp"
+                android:paddingRight="14dp"
+                android:background="@drawable/input_quick_expense_bg"
+                android:layout_marginBottom="12dp" />
+
+            <!-- Description / Item Input -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="ITEM / CATEGORY"
+                android:textColor="#7899A0"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.06"
+                android:layout_marginBottom="4dp" />
+
+            <EditText
+                android:id="@+id/input_expense_item"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:inputType="textCapSentences"
+                android:hint="e.g. Chai, Lunch, Auto"
+                android:textColor="#E8F5EE"
+                android:textColorHint="#4A6670"
+                android:textSize="15sp"
+                android:paddingLeft="14dp"
+                android:paddingRight="14dp"
+                android:background="@drawable/input_quick_expense_bg"
+                android:layout_marginBottom="12dp" />
+
+            <!-- Quick Category Chips -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="6dp">
+
+                <TextView
+                    android:id="@+id/chip_cat_chai"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:text="☕ Chai / Coffee"
+                    android:textColor="#ACE1C8"
+                    android:textSize="12sp"
+                    android:gravity="center"
+                    android:background="@drawable/widget_chip_bg" />
+
+                <TextView
+                    android:id="@+id/chip_cat_food"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_weight="1"
+                    android:text="🍱 Lunch / Food"
+                    android:textColor="#ACE1C8"
+                    android:textSize="12sp"
+                    android:gravity="center"
+                    android:background="@drawable/widget_chip_bg" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="18dp">
+
+                <TextView
+                    android:id="@+id/chip_cat_groceries"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:text="🛒 Groceries"
+                    android:textColor="#ACE1C8"
+                    android:textSize="12sp"
+                    android:gravity="center"
+                    android:background="@drawable/widget_chip_bg" />
+
+                <TextView
+                    android:id="@+id/chip_cat_travel"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_weight="1"
+                    android:text="🚕 Travel / Auto"
+                    android:textColor="#ACE1C8"
+                    android:textSize="12sp"
+                    android:gravity="center"
+                    android:background="@drawable/widget_chip_bg" />
+            </LinearLayout>
+
+            <!-- Save & Cancel Buttons -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btn_cancel_expense"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="10dp"
+                    android:text="Cancel"
+                    android:textColor="#ACE1C8"
+                    android:background="@drawable/widget_chip_bg"
+                    android:textSize="14sp" />
+
+                <Button
+                    android:id="@+id/btn_save_expense"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1.6"
+                    android:text="Save Expense"
+                    android:textColor="#0A0B1A"
+                    android:background="@drawable/btn_primary_bg"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>
