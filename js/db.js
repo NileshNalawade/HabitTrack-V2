@@ -257,16 +257,20 @@ class LocalDatabase {
       this.dayOverrides.push(override);
     }
 
-    // If marked Rest Day or Holiday, update today's pending recurring tasks to Skipped
-    if (dayType === 'Rest Day' || dayType === 'Holiday') {
-      const logs = this.dailyLogs.filter(l => l.date === dateStr && !l.isAdhoc);
-      logs.forEach(log => {
-        if (log.status === 'Pending') {
-          log.status = 'Skipped';
-          log.notes = `${dayType} - Protected Streak`;
-        }
-      });
-    }
+    // If marked Rest Day or Holiday, update today's pending recurring tasks to Skipped;
+    // If switched back to Normal, restore Skipped tasks to Pending.
+    const isRestOrHoliday = (dayType === 'Rest Day' || dayType === 'Holiday' || dayType === 'Free Day');
+    const logs = this.dailyLogs.filter(l => l.date === dateStr && !l.isAdhoc);
+    logs.forEach(log => {
+      if (isRestOrHoliday && log.status === 'Pending') {
+        log.status = 'Skipped';
+        log.notes = `${dayType} - Protected Streak`;
+      } else if (!isRestOrHoliday && log.status === 'Skipped') {
+        log.status = 'Pending';
+        log.notes = '';
+        log.completionTimestamp = null;
+      }
+    });
 
     this.notify({ type: 'DAY_OVERRIDE_CHANGED', date: dateStr, dayType });
     return override;

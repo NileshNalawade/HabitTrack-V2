@@ -1,18 +1,16 @@
 // HabitTrack Offline Service Worker (PWABuilder & PWA compliant)
-const CACHE_NAME = 'habittrack-v2';
+const CACHE_NAME = 'habittrack-v3';
 const ASSETS_TO_CACHE = [
-  '/',
-  '/index.html',
-  '/manifest.json',
-  '/css/styles.css',
-  '/js/bundle.js',
-  '/icons/icon-96.png',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/favicon.png',
-  '/icons/apple-touch-icon.png',
-  '/icons/screenshot-mobile.png',
-  '/icons/screenshot-desktop.png'
+  './',
+  './index.html',
+  './manifest.json',
+  './css/styles.css',
+  './js/bundle.js',
+  './icons/icon-96.png',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/favicon.png',
+  './icons/apple-touch-icon.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -52,9 +50,8 @@ self.addEventListener('fetch', (event) => {
         });
         return networkResponse;
       }).catch(() => {
-        if (event.request.mode === 'navigate') {
-          return caches.match('/index.html') || caches.match('./index.html');
-        }
+        // Offline fallback if needed
+        return caches.match('./index.html');
       });
     })
   );

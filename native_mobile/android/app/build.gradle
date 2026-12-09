@@ -11,8 +11,8 @@ android {
         applicationId "com.habittracker"
         minSdk 26
         targetSdk 34
-        versionCode 3
-        versionName "2.1.0"
+        versionCode 9
+        versionName "2.6.0"
     }
 
     buildTypes {

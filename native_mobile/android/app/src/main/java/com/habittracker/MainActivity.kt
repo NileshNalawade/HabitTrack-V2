@@ -118,6 +118,26 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun getPendingAdHocTasks(): String {
+            return WidgetDataHelper.getPendingAdHocTasksJson(context)
+        }
+
+        @JavascriptInterface
+        fun clearPendingAdHocTasks() {
+            WidgetDataHelper.clearPendingAdHocTasks(context)
+        }
+
+        @JavascriptInterface
+        fun getPendingDayType(): String {
+            return WidgetDataHelper.getPendingDayType(context)
+        }
+
+        @JavascriptInterface
+        fun clearPendingDayType() {
+            WidgetDataHelper.clearPendingDayType(context)
+        }
+
+        @JavascriptInterface
         fun getWidgetDayType(): String {
             return WidgetDataHelper.getDayType(context)
         }

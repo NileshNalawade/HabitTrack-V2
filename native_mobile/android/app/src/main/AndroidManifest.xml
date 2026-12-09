@@ -10,12 +10,13 @@
         android:label="HabitTrack"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
-        android:theme="@style/Theme.AppCompat.NoActionBar">
+        android:theme="@style/AppTheme">
 
         <!-- Main App Activity (Loads full-screen offline app) -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -58,20 +59,41 @@
                 android:resource="@xml/expense_widget_info" />
         </receiver>
 
-        <!-- Background Action Receiver for 1-Tap Widget Completion & Quick Logging -->
+        <!-- Background Action Receiver for 1-Tap Widget Completion, Quick Logging & App Update Refresh -->
         <receiver
             android:name=".widget.WidgetActionReceiver"
-            android:exported="false" />
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
-        <!-- Floating Quick Expense Dialog Activity (Direct floating modal from widget without launching main app) -->
+        <!-- Floating Quick Expense Dialog Activity (SingleInstance isolated task; NEVER brings MainActivity forward) -->
         <activity
             android:name=".widget.QuickExpenseActivity"
-            android:theme="@style/Theme.QuickExpenseDialog"
+            android:theme="@style/Theme.QuickPopupOverlay"
             android:exported="false"
-            android:windowSoftInputMode="stateVisible|adjustResize"
-            android:excludeFromRecents="true" />
+            android:taskAffinity="com.habittracker.widgetpopup"
+            android:launchMode="singleInstance"
+            android:allowTaskReparenting="false"
+            android:finishOnTaskLaunch="true"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
+
+        <!-- Floating Quick Task Dialog Activity (SingleInstance isolated task; NEVER brings MainActivity forward) -->
+        <activity
+            android:name=".widget.QuickTaskActivity"
+            android:theme="@style/Theme.QuickPopupOverlay"
+            android:exported="false"
+            android:taskAffinity="com.habittracker.widgetpopup"
+            android:launchMode="singleInstance"
+            android:allowTaskReparenting="false"
+            android:finishOnTaskLaunch="true"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
 
     </application>
 
 </manifest>
-

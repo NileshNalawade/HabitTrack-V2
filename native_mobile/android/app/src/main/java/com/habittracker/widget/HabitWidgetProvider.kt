@@ -5,15 +5,16 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Paint
 import android.net.Uri
 import android.widget.RemoteViews
-import com.habittracker.MainActivity
 import com.habittracker.R
 import com.habittracker.data.WidgetDataHelper
 
 /**
  * Android RemoteViews Interactive Habit Tracker Widget
- * Shows ALL habits, Day Type selector, + Today Only button, and 1-tap toggles.
+ * Shows ALL habits (recurring + today-only), Day Type selector, + Today Only popup, and 1-tap toggles.
  */
 class HabitWidgetProvider : AppWidgetProvider() {
 
@@ -60,44 +61,64 @@ class HabitWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.btn_widget_day_type, cyclePendingIntent)
 
-            // 3. + Today Only shortcut button
-            val todayOnlyIntent = Intent(Intent.ACTION_VIEW, Uri.parse("habittrack://quick-add-today-only")).apply {
-                setClass(context, MainActivity::class.java)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            // 3. + Today Only shortcut button (Launches floating QuickTaskActivity in isolated popup task)
+            val todayOnlyIntent = Intent(context, QuickTaskActivity::class.java).apply {
+                data = Uri.parse("habittrack://widget/quick-task")
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             }
             val todayOnlyPendingIntent = PendingIntent.getActivity(
                 context,
-                202,
+                2026,
                 todayOnlyIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.btn_widget_today_only, todayOnlyPendingIntent)
 
-            // 4. Render Tasks for today or empty state (never blank!)
+            // 4. Render Tasks for today or empty state
             views.removeAllViews(R.id.widget_task_container)
 
             if (todayData.tasks.isEmpty()) {
                 val emptyView = RemoteViews(context.packageName, R.layout.widget_empty_state_row)
                 views.addView(R.id.widget_task_container, emptyView)
             } else {
-                todayData.tasks.forEach { task ->
+                todayData.tasks.forEachIndexed { idx, task ->
                     val rowView = RemoteViews(context.packageName, R.layout.widget_task_row_item)
-                    rowView.setTextViewText(R.id.widget_item_text, task.name)
+                    val prefix = if (task.isAdhoc) "📌 " else ""
+                    val subTag = if (task.subSummary.isNotEmpty()) " (${task.subSummary})" else ""
+                    val descTag = if (task.description.isNotEmpty()) " • ${task.description}" else ""
+                    val displayName = "$prefix${task.name}$subTag$descTag"
+                    rowView.setTextViewText(R.id.widget_item_text, displayName)
 
                     val checkIcon = if (task.isCompleted) R.drawable.ic_check_circle else R.drawable.ic_circle_outline
                     rowView.setImageViewResource(R.id.widget_item_btn_check, checkIcon)
 
+                    // Explicitly set or clear strikethrough & color (never leave Rest Day tasks struck through)
+                    if (task.isCompleted) {
+                        rowView.setInt(
+                            R.id.widget_item_text,
+                            "setPaintFlags",
+                            Paint.ANTI_ALIAS_FLAG or Paint.STRIKE_THRU_TEXT_FLAG
+                        )
+                        rowView.setTextColor(R.id.widget_item_text, Color.parseColor("#7899A0"))
+                    } else if (task.isSkipped) {
+                        rowView.setInt(R.id.widget_item_text, "setPaintFlags", Paint.ANTI_ALIAS_FLAG)
+                        rowView.setTextColor(R.id.widget_item_text, Color.parseColor("#F5C842"))
+                    } else {
+                        rowView.setInt(R.id.widget_item_text, "setPaintFlags", Paint.ANTI_ALIAS_FLAG)
+                        rowView.setTextColor(R.id.widget_item_text, Color.parseColor("#E8F5EE"))
+                    }
+
                     val intent = Intent(context, WidgetActionReceiver::class.java).apply {
                         action = WidgetActionReceiver.ACTION_TOGGLE_HABIT
+                        data = Uri.parse("habittrack://widget/toggle/${task.logId}")
                         putExtra(WidgetActionReceiver.EXTRA_LOG_ID, task.logId)
                     }
                     val pendingIntent = PendingIntent.getBroadcast(
                         context,
-                        task.logId.hashCode(),
+                        3000 + idx,
                         intent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
-                    // Allow tapping either the checkbox icon or the task text
                     rowView.setOnClickPendingIntent(R.id.widget_item_btn_check, pendingIntent)
                     rowView.setOnClickPendingIntent(R.id.widget_item_text, pendingIntent)
 

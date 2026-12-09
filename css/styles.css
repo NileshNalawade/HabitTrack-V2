@@ -1,4 +1,4 @@
-﻿/* ==========================================
+/* ==========================================
    HABITTRACK â€” PREMIUM INDIGO + CELADON + GOLD
    Palette: Indigo depths Â· Celadon text Â· Gold glow accents
    Typography: Lighter weights (300, 400, 500), sleek spacing
@@ -610,8 +610,9 @@ body {
 
 .task-card {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
   background: var(--bg-card);
   border: 1px solid var(--b2);
   border-radius: var(--r-m);
@@ -619,6 +620,19 @@ body {
   cursor: pointer;
   transition: var(--ease);
   box-shadow: var(--sh-s);
+}
+.task-card-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+.task-card-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 .task-card:hover {
   background: var(--bg-card-h);
@@ -723,6 +737,229 @@ body {
 
 .timestamp-tag { font-size: 9px; color: var(--emerald); }
 .task-notes-text { font-size: 9px; color: var(--text-m); font-style: italic; }
+
+/* ── SUBTASKS & OPTIONAL DESCRIPTION ────── */
+.subtask-count-pill {
+  font-size: 9px;
+  padding: 1px 6px;
+  border-radius: 100px;
+  background: var(--indigo-dim);
+  color: var(--indigo-xl);
+  border: 1px solid var(--b2);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.subtask-count-pill.all-done {
+  background: var(--gold-dim);
+  color: var(--gold-l);
+  border-color: var(--gold-border);
+}
+
+.task-desc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(245, 200, 66, 0.08);
+  border: 1px solid rgba(245, 200, 66, 0.25);
+  color: var(--gold-l);
+  margin-top: 3px;
+  cursor: pointer;
+  max-width: 100%;
+  word-break: break-word;
+}
+
+.btn-add-desc {
+  background: var(--indigo-dim);
+  border: 1px solid var(--b2);
+  color: var(--celadon);
+  padding: 3px 8px;
+  border-radius: var(--r-s);
+  font-size: 9.5px;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: var(--font);
+  transition: var(--ease);
+  white-space: nowrap;
+}
+.btn-add-desc:hover, .btn-add-desc.has-value {
+  background: var(--gold-dim);
+  border-color: var(--gold-border);
+  color: var(--gold-l);
+}
+.btn-add-desc.subtle {
+  background: transparent;
+  border-color: var(--b1);
+  color: var(--text-m);
+  padding: 3px 6px;
+}
+.btn-add-desc.subtle:hover {
+  border-color: var(--gold-border);
+  color: var(--gold-l);
+}
+
+.subtasks-panel {
+  border-top: 1px solid var(--b1);
+  padding-top: 8px;
+  padding-left: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.subtask-mini-rail {
+  height: 3px;
+  background: var(--b1);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 3px;
+}
+.subtask-mini-fill {
+  height: 100%;
+  background: var(--grad-gold);
+  border-radius: 3px;
+  transition: width 0.25s ease;
+}
+
+.subtask-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: var(--r-s);
+  background: rgba(9, 11, 24, 0.55);
+  border: 1px solid var(--b1);
+  transition: var(--ease);
+}
+.subtask-row:hover {
+  border-color: var(--b2);
+  background: var(--bg-card-h);
+}
+.subtask-check {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1.5px solid var(--b3);
+  background: transparent;
+  color: var(--celadon-l);
+  font-size: 9.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.subtask-check.done {
+  background: var(--grad-gold);
+  border-color: var(--gold);
+  color: #0A0B1A;
+  font-weight: 700;
+}
+.subtask-name {
+  flex: 1;
+  font-size: 11px;
+  color: var(--celadon);
+  min-width: 0;
+  word-break: break-word;
+}
+.subtask-name.done {
+  text-decoration: line-through;
+  color: var(--text-m);
+}
+.subtask-del-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-m);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.subtask-del-btn:hover { color: var(--gold-l); }
+
+.subtask-add-inline {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+.subtask-add-input {
+  flex: 1;
+  background: var(--bg-input);
+  border: 1px solid var(--b1);
+  color: var(--celadon);
+  font-size: 10.5px;
+  padding: 4px 8px;
+  border-radius: var(--r-s);
+  font-family: var(--font);
+  outline: none;
+}
+.subtask-add-input:focus { border-color: var(--gold); }
+.subtask-add-btn {
+  background: var(--indigo-dim);
+  border: 1px solid var(--b2);
+  color: var(--celadon-l);
+  font-size: 10px;
+  padding: 4px 9px;
+  border-radius: var(--r-s);
+  cursor: pointer;
+  font-family: var(--font);
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--celadon);
+  cursor: pointer;
+  user-select: none;
+}
+.checkbox-row input[type="checkbox"] {
+  accent-color: var(--gold);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.desc-chips-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.desc-chip {
+  padding: 4px 9px;
+  border-radius: 100px;
+  background: var(--indigo-dim);
+  border: 1px solid var(--b2);
+  color: var(--celadon);
+  font-size: 10.5px;
+  cursor: pointer;
+  font-family: var(--font);
+  transition: var(--ease);
+}
+.desc-chip:hover {
+  background: var(--gold-dim);
+  border-color: var(--gold-border);
+  color: var(--gold-l);
+}
+
+.btn-edit-master {
+  padding: 3px 8px;
+  border-radius: var(--r-s);
+  background: var(--indigo-dim);
+  border: 1px solid var(--b2);
+  color: var(--celadon);
+  font-size: 9.5px;
+  cursor: pointer;
+  font-family: var(--font);
+  margin-right: 4px;
+}
+.btn-edit-master:hover {
+  border-color: var(--gold-border);
+  color: var(--gold-l);
+}
 
 /* â”€â”€ CALENDAR â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .calendar-card {
@@ -1764,6 +2001,13 @@ body.widget-standalone-mode .native-code-panel {
     grid-template-columns: repeat(5, 1fr);
     gap: 4px;
   }
+  .modal-overlay {
+    padding: 8px;
+  }
+  .modal-dialog {
+    max-width: 96vw !important;
+    width: 100%;
+  }
 }
 
 /* â”€â”€ COLLAPSIBLE SANDWICH DRAWER â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
@@ -1913,6 +2157,14 @@ body.widget-standalone-mode .native-code-panel {
 }
 .drawer-item:active {
   transform: scale(0.98);
+}
+.drawer-item.active {
+  background: var(--indigo-dim);
+  border-color: var(--gold-border);
+  box-shadow: 0 0 12px var(--gold-glow);
+}
+.drawer-item.active .drawer-item-label {
+  color: var(--gold-l);
 }
 .drawer-item-icon {
   font-size: 18px;

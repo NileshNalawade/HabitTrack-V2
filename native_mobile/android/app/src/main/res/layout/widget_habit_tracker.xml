@@ -3,7 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="12dp"
+    android:padding="14dp"
     android:background="@drawable/widget_background_dark">
 
     <!-- Top Header Bar -->
@@ -17,7 +17,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="⚡ Daily Habits"
-            android:textColor="#FFFFFF"
+            android:textColor="#E8F5EE"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -27,7 +27,7 @@
             android:layout_height="wrap_content"
             android:layout_alignParentEnd="true"
             android:text="0%"
-            android:textColor="#10B981"
+            android:textColor="#F5C842"
             android:textSize="12sp"
             android:textStyle="bold" />
     </RelativeLayout>
@@ -40,7 +40,7 @@
         android:layout_height="5dp"
         android:max="100"
         android:progress="0"
-        android:progressTint="#10B981"
+        android:progressTint="#F5C842"
         android:layout_marginBottom="8dp" />
 
     <!-- Action Controls: Day Type Selector & Today Only Button -->
@@ -55,14 +55,14 @@
         <TextView
             android:id="@+id/btn_widget_day_type"
             android:layout_width="wrap_content"
-            android:layout_height="24dp"
+            android:layout_height="26dp"
             android:text="☀️ Normal"
-            android:textColor="#38BDF8"
+            android:textColor="#ACE1C8"
             android:textSize="10sp"
             android:textStyle="bold"
             android:gravity="center"
-            android:paddingLeft="8dp"
-            android:paddingRight="8dp"
+            android:paddingLeft="9dp"
+            android:paddingRight="9dp"
             android:background="@drawable/widget_chip_bg" />
 
         <TextView
@@ -74,14 +74,14 @@
         <TextView
             android:id="@+id/btn_widget_today_only"
             android:layout_width="wrap_content"
-            android:layout_height="24dp"
+            android:layout_height="26dp"
             android:text="+ Today Only"
-            android:textColor="#10B981"
+            android:textColor="#F5C842"
             android:textSize="10sp"
             android:textStyle="bold"
             android:gravity="center"
-            android:paddingLeft="8dp"
-            android:paddingRight="8dp"
+            android:paddingLeft="9dp"
+            android:paddingRight="9dp"
             android:background="@drawable/widget_chip_bg" />
     </LinearLayout>
 
