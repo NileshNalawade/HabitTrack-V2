@@ -143,7 +143,8 @@
               isAdhoc: !!l.isAdhoc,
               date: l.date,
               subSummary: subSummary,
-              description: l.description || ''
+              description: l.description || '',
+              subtasks: subs.map(function (s) { return { id: s.id, name: s.name, done: !!s.done }; })
             };
           });
           var ovr = this.getOverride ? this.getOverride(ds) : null;
@@ -330,18 +331,31 @@
       this._notify({ type: 'ADHOC_ADDED' });
     },
 
-    // Standalone Expense: automatically takes today's date
-    addExpense: function (item, amount) {
+    // Standalone Expense: automatically takes today's date, optional category & linkedHabit
+    addExpense: function (item, amount, category, linkedHabit) {
+      var cleanItem = item.trim();
+      var cat = (category || '').trim() || this._inferCategory(cleanItem, linkedHabit || '');
       var exp = {
         expenseId: 'E_' + Date.now(),
         date: todayStr(), // Always automatically today
-        item: item.trim(),
+        item: cleanItem,
         amount: parseFloat(amount) || 0,
+        category: cat,
+        linkedHabit: (linkedHabit || '').trim(),
         timestamp: new Date().toISOString()
       };
       this.expenses.unshift(exp);
       this._notify({ type: 'EXPENSE_ADDED' });
       return exp;
+    },
+
+    _inferCategory: function (itemName, linkedHabit) {
+      var s = (itemName + ' ' + linkedHabit).toLowerCase();
+      if (/(gym|protein|workout|fitness|whey|creatine|yoga|run|sport)/.test(s)) return 'Fitness';
+      if (/(coffee|chai|tea|food|lunch|dinner|breakfast|grocer|snack|meal|milk|fruit)/.test(s)) return 'Food';
+      if (/(auto|cab|uber|ola|bus|metro|train|fuel|petrol|travel|ride)/.test(s)) return 'Transport';
+      if (/(book|notebook|study|course|pen|read|exam|tuition)/.test(s)) return 'Study';
+      return linkedHabit ? 'Other' : 'General';
     },
 
     deleteExpense: function (id) {
@@ -818,6 +832,7 @@
     calYear: new Date().getFullYear(),
     calMonth: new Date().getMonth(),
     widgetStyle: 'android',
+    expenseFilter: 'All',
     expandedLogs: {},
 
     init: function () {
@@ -826,7 +841,6 @@
       this._bindModals();
       this._bindSync();
 
-      // Check if launched directly in widget mode (e.g. HabitTrack_Widget.exe)
       if (window.location.hash === '#widgets' || window.location.hash === '#widget' || window.location.search.indexOf('widget') !== -1) {
         document.body.classList.add('widget-standalone-mode');
         this.switchTab('widgets');
@@ -859,6 +873,7 @@
       document.querySelectorAll('.view-container').forEach(function (v) {
         v.classList.toggle('active', v.id === 'view-' + tabName);
       });
+      this._updateHeader();
       this._render();
     },
 
@@ -869,16 +884,46 @@
     },
 
     _updateHeader: function () {
-      var st = db.getStreaks();
-      // Match both sets of possible IDs
-      var el = document.getElementById('header-streak-count') || document.getElementById('hdr-streak');
-      if (el) el.textContent = st.current + 'd';
+      var backBtn = document.getElementById('btn-header-back');
+      var iconTile = document.getElementById('header-icon-tile');
+      var titleEl = document.getElementById('header-view-title');
+      var subEl = document.getElementById('header-view-sub');
+      var calNav = document.getElementById('header-cal-nav');
+      var calMonthEl = document.getElementById('hdr-cal-month');
 
-      var bl = document.getElementById('header-best-streak') || document.getElementById('hdr-best');
-      if (bl) bl.textContent = st.best + 'd';
+      var showBack = (this.tab === 'calendar' || this.tab === 'widgets');
+      if (backBtn) backBtn.style.display = showBack ? 'flex' : 'none';
+      if (iconTile) iconTile.style.display = (this.tab === 'calendar') ? 'none' : 'flex';
+      if (calNav) calNav.style.display = (this.tab === 'calendar') ? 'flex' : 'none';
 
-      var sl = document.getElementById('header-today-spend') || document.getElementById('hdr-spend');
-      if (sl) sl.textContent = '₹' + db.getTodaySpend().toFixed(2);
+      var icons = {
+        today: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+        expenses: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2.5"/><path d="M2 10h20"/><path d="M16 14h2"/></svg>',
+        analytics: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="6" y1="19" x2="6" y2="12"/><line x1="12" y1="19" x2="12" y2="5"/><line x1="18" y1="19" x2="18" y2="9"/></svg>',
+        widgets: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>'
+      };
+      if (iconTile && icons[this.tab]) iconTile.innerHTML = icons[this.tab];
+
+      if (this.tab === 'today') {
+        var todaySub = new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'short' });
+        if (titleEl) titleEl.textContent = 'Today';
+        if (subEl) subEl.textContent = todaySub;
+      } else if (this.tab === 'expenses') {
+        if (titleEl) titleEl.textContent = 'Expenses';
+        if (subEl) subEl.textContent = 'Habit-linked and general spending';
+      } else if (this.tab === 'analytics') {
+        if (titleEl) titleEl.textContent = 'Analytics';
+        if (subEl) subEl.textContent = 'Consistency and spending, last 16 weeks';
+      } else if (this.tab === 'calendar') {
+        if (titleEl) titleEl.textContent = 'History';
+        if (subEl) subEl.textContent = 'View and log past habits';
+        if (calMonthEl) {
+          calMonthEl.textContent = new Date(this.calYear, this.calMonth, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+        }
+      } else if (this.tab === 'widgets') {
+        if (titleEl) titleEl.textContent = 'Widgets';
+        if (subEl) subEl.textContent = 'Home screen widgets & quick actions';
+      }
     },
 
     _render: function () {
@@ -919,6 +964,24 @@
       if (menuClose) menuClose.addEventListener('click', closeDrawer);
       if (backdrop) backdrop.addEventListener('click', closeDrawer);
 
+      var backBtn = document.getElementById('btn-header-back');
+      if (backBtn) backBtn.addEventListener('click', function () { ui.switchTab('today'); });
+
+      var hdrPrev = document.getElementById('hdr-cal-prev');
+      if (hdrPrev) hdrPrev.addEventListener('click', function () {
+        ui.calMonth--;
+        if (ui.calMonth < 0) { ui.calMonth = 11; ui.calYear--; }
+        ui._updateHeader();
+        ui._renderCalendar();
+      });
+      var hdrNext = document.getElementById('hdr-cal-next');
+      if (hdrNext) hdrNext.addEventListener('click', function () {
+        ui.calMonth++;
+        if (ui.calMonth > 11) { ui.calMonth = 0; ui.calYear++; }
+        ui._updateHeader();
+        ui._renderCalendar();
+      });
+
       // Drawer navigation for Calendar & Widgets
       var navCalBtn = document.getElementById('btn-nav-calendar');
       if (navCalBtn) navCalBtn.addEventListener('click', function () {
@@ -936,10 +999,18 @@
       var applyTheme = function (theme) {
         document.documentElement.setAttribute('data-theme', theme);
         localStorage.setItem('habittrack_theme', theme);
-        var labelEl = themeBtn ? themeBtn.querySelector('.drawer-item-label') : null;
-        var iconEl = themeBtn ? themeBtn.querySelector('.drawer-item-icon') : null;
-        if (labelEl) labelEl.textContent = theme === 'light' ? 'Light Theme Active' : 'Dark Theme Active';
-        if (iconEl) iconEl.textContent = theme === 'light' ? '☀️' : '🌙';
+        var subEl = document.getElementById('theme-sub-label');
+        var pillEl = document.getElementById('theme-switch-pill');
+        var iconBox = document.getElementById('theme-icon-box');
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (subEl) subEl.textContent = theme === 'light' ? 'Light is on. Switch to dark' : 'Dark is on. Switch to light';
+        if (pillEl) pillEl.classList.toggle('on', theme === 'dark');
+        if (metaTheme) metaTheme.setAttribute('content', theme === 'light' ? '#F6F7FB' : '#08091A');
+        if (iconBox) {
+          iconBox.innerHTML = theme === 'light'
+            ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>'
+            : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+        }
       };
       var savedTheme = localStorage.getItem('habittrack_theme') || 'dark';
       applyTheme(savedTheme);
@@ -947,7 +1018,6 @@
         themeBtn.addEventListener('click', function () {
           var cur = document.documentElement.getAttribute('data-theme') || 'dark';
           applyTheme(cur === 'light' ? 'dark' : 'light');
-          closeDrawer();
         });
       }
 
@@ -1048,17 +1118,19 @@
         if (inp) { inp.value = ''; inp.focus(); }
       });
 
-      // Quick Expense modal form (Item & Amount only, auto today)
+      // Quick Expense modal form (Item, Amount, Category, Optional Habit Link)
       var expForm = document.getElementById('form-add-expense');
       if (expForm) expForm.addEventListener('submit', function (e) {
         e.preventDefault();
         var item = document.getElementById('exp-item-input').value;
         var amount = parseFloat(document.getElementById('exp-amount-input').value);
+        var catEl = document.getElementById('exp-category-input');
+        var linkEl = document.getElementById('exp-habit-link-input');
         if (item.trim() && amount > 0) {
-          db.addExpense(item, amount);
+          db.addExpense(item, amount, catEl ? catEl.value : '', linkEl ? linkEl.value : '');
           ui._closeModal('modal-expense');
           expForm.reset();
-          ui._toast('Logged ₹' + amount.toFixed(2) + ' for ' + item.trim(), 'success');
+          ui._toast('Logged ₹' + amount.toFixed(0) + ' for ' + item.trim(), 'success');
         }
       });
 
@@ -1100,7 +1172,7 @@
       }
     },
 
-    _openModal: function (id) {
+    _openModal: function (id, prefillHabitName) {
       var el = document.getElementById(id);
       if (!el) return;
       el.classList.add('show');
@@ -1111,6 +1183,15 @@
         if (itemInp) { itemInp.value = ''; setTimeout(function () { itemInp.focus(); }, 100); }
         var amtInp = document.getElementById('exp-amount-input');
         if (amtInp) amtInp.value = '';
+        var linkSel = document.getElementById('exp-habit-link-input');
+        if (linkSel) {
+          var opts = '<option value="">General (not linked)</option>' +
+            db.tasks.map(function (t) {
+              return '<option value="' + escHtml(t.taskName) + '">' + escHtml(t.taskName) + '</option>';
+            }).join('');
+          linkSel.innerHTML = opts;
+          linkSel.value = prefillHabitName || '';
+        }
       }
     },
 
@@ -1140,75 +1221,77 @@
       var adhoc = logs.filter(function (l) { return l.isAdhoc; });
       var done = regular.filter(function (l) { return l.status === 'Completed'; }).length;
       var pct = regular.length > 0 ? Math.round((done / regular.length) * 100) : 0;
+      var st = db.getStreaks();
+      var todaySpend = db.getTodaySpend();
       var isRest = ovr.dayType !== 'Normal';
-      var dateFmt = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+
+      var circ = 2 * Math.PI * 31;
+      var offset = circ - (pct / 100) * circ;
+
+      // Summary line for hero card (shows active subtask progress if any, else remaining)
+      var activeSubLog = regular.find(function (l) {
+        return Array.isArray(l.subtasks) && l.subtasks.length > 0 && l.status !== 'Completed';
+      });
+      var heroSubText;
+      if (isRest) {
+        heroSubText = ovr.dayType + ' active · streak protected';
+      } else if (activeSubLog) {
+        var sDone = activeSubLog.subtasks.filter(function (s) { return s.done; }).length;
+        heroSubText = activeSubLog.taskName + ': ' + sDone + ' of ' + activeSubLog.subtasks.length + ' steps done';
+      } else if (regular.length === 0) {
+        heroSubText = 'Tap Manage to add your daily habits';
+      } else if (pct === 100) {
+        heroSubText = 'All habits completed today!';
+      } else {
+        heroSubText = (regular.length - done) + ' remaining today';
+      }
 
       con.innerHTML =
-        '<div class="view-header">' +
-        '<div class="date-meta">' +
-        '<h2 class="view-title">Today\'s Habits</h2>' +
-        '<span class="sub-date">' + dateFmt + '</span>' +
+        '<div class="hero-ring-card">' +
+          '<div class="ring-wrap">' +
+            '<svg class="ring-svg" viewBox="0 0 78 78">' +
+              '<circle class="ring-track" cx="39" cy="39" r="31"/>' +
+              '<circle class="ring-arc" cx="39" cy="39" r="31" stroke-dasharray="' + circ.toFixed(1) + '" stroke-dashoffset="' + offset.toFixed(1) + '"/>' +
+            '</svg>' +
+            '<div class="ring-center"><span class="ring-pct">' + pct + '%</span></div>' +
+          '</div>' +
+          '<div class="hero-meta">' +
+            '<div class="hero-title">' + done + ' of ' + regular.length + ' habits</div>' +
+            '<div class="hero-sub">' + escHtml(heroSubText) + '</div>' +
+            '<div class="hero-pills">' +
+              '<span class="pill-gold">' + st.current + 'd streak</span>' +
+              '<span class="pill-neutral">₹' + Math.round(todaySpend).toLocaleString('en-IN') + '</span>' +
+            '</div>' +
+          '</div>' +
         '</div>' +
-        '<div style="display:flex;gap:6px;align-items:center;">' +
-        '<button class="btn-primary-action" id="btn-add-recurring" title="Add a habit tracked daily hereafter">+ Daily Habit</button>' +
-        '<button class="btn-secondary-action" id="btn-adhoc-open" title="One-off task for today only">+ Today Only</button>' +
+
+        '<div class="section-head-row">' +
+          '<div style="display:flex;align-items:center;gap:6px;">' +
+            '<h2 class="section-heading">Recurring habits</h2>' +
+            '<button type="button" class="btn-soft-link" id="btn-add-recurring" title="Manage recurring habits">⚙ Manage</button>' +
+          '</div>' +
+          '<button type="button" class="btn-gold-outline" id="btn-adhoc-open">+ Today only</button>' +
         '</div>' +
-        '</div>' +
-        '<div class="override-banner' + (isRest ? ' active-rest' : '') + '">' +
-        '<div class="override-info">' +
-        '<span class="override-badge">' + (isRest ? '🛡️ ' + ovr.dayType + ' — Protected Streak' : '⚡ Normal Training Day') + '</span>' +
-        '<span class="override-text">' + (isRest ? 'Rest day activated. Habits do not penalize your streak.' : 'Complete daily recurring habits to keep your streak burning!') + '</span>' +
-        '</div>' +
-        '<div class="override-controls">' +
-        '<label class="switch-label">Mode:</label>' +
-        '<select class="override-select" id="mode-select">' +
-        '<option value="Normal"' + (ovr.dayType === 'Normal' ? ' selected' : '') + '>Normal Day</option>' +
-        '<option value="Rest Day"' + (ovr.dayType === 'Rest Day' ? ' selected' : '') + '>Rest Day</option>' +
-        '<option value="Holiday"' + (ovr.dayType === 'Holiday' ? ' selected' : '') + '>Holiday</option>' +
-        '<option value="Free Day"' + (ovr.dayType === 'Free Day' ? ' selected' : '') + '>Free Day</option>' +
-        '</select>' +
-        '</div>' +
-        '</div>' +
-        '<div class="today-progress-card">' +
-        '<div class="progress-details">' +
-        '<div>' +
-        '<span class="progress-headline">' + done + ' of ' + regular.length + ' Habits Done</span>' +
-        '<span class="progress-subtext">' + (pct === 100 ? '🎉 All habits completed!' : (regular.length - done) + ' remaining today') + '</span>' +
-        '</div>' +
-        '<span class="progress-percentage-label">' + pct + '%</span>' +
-        '</div>' +
-        '<div class="progress-bar-rail"><div class="progress-bar-fill" style="width:' + pct + '%"></div></div>' +
-        '</div>' +
-        '<div class="task-section">' +
-        '<div class="section-title-row">' +
-        '<h3 class="section-title">Recurring Habits (Tracked Daily)</h3>' +
-        '<div style="display:flex;gap:6px;align-items:center;">' +
-        '<span class="task-counter">' + regular.length + ' habits</span>' +
-        '<button class="btn-secondary-action" id="btn-add-recurring-sec" style="padding:2px 8px;font-size:10px;">⚙️ Manage / + Add</button>' +
-        '</div>' +
-        '</div>' +
+
         '<div class="task-cards-list">' +
-        regular.map(function (l) { return ui._taskCardHtml(l); }).join('') +
+          (regular.length > 0
+            ? regular.map(function (l) { return ui._taskCardHtml(l, false); }).join('')
+            : '<div class="task-card" id="btn-add-recurring-empty"><div class="task-card-main"><div class="task-card-info"><div class="task-name">No recurring habits yet</div><div class="task-subtitle">Tap here to create your daily habits &amp; steps</div></div></div></div>') +
         '</div>' +
-        '</div>' +
-        (adhoc.length > 0 ?
-          '<div class="task-section adhoc-section">' +
-          '<div class="section-title-row">' +
-          '<h3 class="section-title">Single-Day Tasks</h3>' +
-          '<span class="adhoc-counter-badge">' + adhoc.length + ' today only</span>' +
-          '</div>' +
-          '<div class="task-cards-list">' +
-          adhoc.map(function (l) { return ui._taskCardHtml(l, true); }).join('') +
-          '</div>' +
-          '</div>'
+
+        (adhoc.length > 0
+          ? '<div class="adhoc-section">' +
+              '<div class="section-head-row">' +
+                '<h2 class="section-heading">Today only</h2>' +
+                '<span class="pill-gold">' + adhoc.length + ' task' + (adhoc.length > 1 ? 's' : '') + '</span>' +
+              '</div>' +
+              '<div class="task-cards-list">' +
+                adhoc.map(function (l) { return ui._taskCardHtml(l, true); }).join('') +
+              '</div>' +
+            '</div>'
           : '');
 
       ui._bindTaskCardEvents(con);
-
-      var modeSelect = con.querySelector('#mode-select');
-      if (modeSelect) modeSelect.addEventListener('change', function () {
-        db.setOverride(today, modeSelect.value);
-      });
 
       var adhocBtn = con.querySelector('#btn-adhoc-open');
       if (adhocBtn) adhocBtn.addEventListener('click', function () {
@@ -1217,15 +1300,14 @@
         ui._openModal('modal-adhoc');
       });
 
-      // Daily Recurring Habit add triggers
       var openRecurringModal = function () {
         ui._renderMasterModal();
         ui._openModal('modal-master-tasks');
       };
       var addRecBtn = con.querySelector('#btn-add-recurring');
       if (addRecBtn) addRecBtn.addEventListener('click', openRecurringModal);
-      var addRecSecBtn = con.querySelector('#btn-add-recurring-sec');
-      if (addRecSecBtn) addRecSecBtn.addEventListener('click', openRecurringModal);
+      var emptyRec = con.querySelector('#btn-add-recurring-empty');
+      if (emptyRec) emptyRec.addEventListener('click', openRecurringModal);
     },
 
     _openDescriptionModal: function (logId) {
@@ -1265,26 +1347,14 @@
     },
 
     _bindTaskCardEvents: function (con) {
-      // Main checkbox always toggles main task
-      con.querySelectorAll('.task-checkbox-btn').forEach(function (btn) {
+      con.querySelectorAll('.task-circle-btn, .step-ring-btn').forEach(function (btn) {
         btn.addEventListener('click', function (e) {
           e.stopPropagation();
           db.toggleTask(btn.getAttribute('data-log-id'));
         });
       });
 
-      // Expand/collapse subtasks toggle pill
-      con.querySelectorAll('.subtask-count-pill').forEach(function (pill) {
-        pill.addEventListener('click', function (e) {
-          e.stopPropagation();
-          var lid = pill.getAttribute('data-log-id');
-          ui.expandedLogs[lid] = ui.expandedLogs[lid] === false ? true : (ui.expandedLogs[lid] ? false : false);
-          ui._render();
-        });
-      });
-
-      // Card tap: toggle expand if it has subtasks, otherwise toggle completion
-      con.querySelectorAll('.task-card').forEach(function (card) {
+      con.querySelectorAll('.task-card[data-log-id]').forEach(function (card) {
         card.addEventListener('click', function () {
           var lid = card.getAttribute('data-log-id');
           if (card.getAttribute('data-has-subtasks') === '1') {
@@ -1296,15 +1366,20 @@
         });
       });
 
-      // Add / Edit Description button (or tapping description pill)
-      con.querySelectorAll('.btn-add-desc, .task-desc-pill').forEach(function (btn) {
+      con.querySelectorAll('.btn-card-desc, .task-right-desc').forEach(function (btn) {
         btn.addEventListener('click', function (e) {
           e.stopPropagation();
           ui._openDescriptionModal(btn.getAttribute('data-log-id'));
         });
       });
 
-      // Subtask row toggle
+      con.querySelectorAll('.btn-card-exp').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          ui._openModal('modal-expense', btn.getAttribute('data-habit-name') || '');
+        });
+      });
+
       con.querySelectorAll('.subtask-row').forEach(function (row) {
         row.addEventListener('click', function (e) {
           e.stopPropagation();
@@ -1313,7 +1388,6 @@
         });
       });
 
-      // Remove subtask button
       con.querySelectorAll('.subtask-del-btn').forEach(function (btn) {
         btn.addEventListener('click', function (e) {
           e.stopPropagation();
@@ -1321,7 +1395,6 @@
         });
       });
 
-      // Inline add subtask form inside expanded panel
       con.querySelectorAll('.subtask-add-inline').forEach(function (wrap) {
         wrap.addEventListener('click', function (e) { e.stopPropagation(); });
         var inp = wrap.querySelector('.subtask-add-input');
@@ -1343,236 +1416,329 @@
       var tm = !isAd ? db.getTaskById(log.taskId) : null;
       var done = log.status === 'Completed';
       var skip = log.status === 'Skipped';
-      var icon = tm ? (tm.icon || '⭐') : '📌';
+      var icon = tm ? (tm.icon || '') : '';
       var hasDescOpt = !!(log.hasDescription || (tm && tm.hasDescription));
       var descText = (log.description || '').trim();
       var subs = Array.isArray(log.subtasks) ? log.subtasks : [];
       var hasSubs = subs.length > 0;
       var subDone = subs.filter(function (s) { return s.done; }).length;
-      var subPct = hasSubs ? Math.round((subDone / subs.length) * 100) : 0;
       var isExpanded = hasSubs && (ui.expandedLogs[log.logId] !== false);
 
-      var timeLbl = done && log.completionTimestamp
-        ? '<span class="timestamp-tag">✓ Done ' + new Date(log.completionTimestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '</span>'
-        : '';
-      var noteLbl = log.notes && !done
-        ? '<span class="task-notes-text">' + escHtml(log.notes) + '</span>'
-        : '';
-      var descLbl = descText
-        ? '<span class="task-desc-pill" data-log-id="' + log.logId + '" title="Edit description">📝 ' + escHtml(descText) + '</span>'
-        : '';
-
-      var descBtnHtml = hasDescOpt
-        ? '<button type="button" class="btn-add-desc' + (descText ? ' has-value' : '') + '" data-log-id="' + log.logId + '">' +
-            (descText ? '📝 Edit Note' : '+ Add Description') +
-          '</button>'
-        : '<button type="button" class="btn-add-desc subtle' + (descText ? ' has-value' : '') + '" data-log-id="' + log.logId + '" title="Add Description">' +
-            (descText ? '📝 Edit' : '📝') +
+      // Left control: step ring if subtasks exist, else circle check
+      var leftControlHtml;
+      if (hasSubs) {
+        var r = 12;
+        var c = 2 * Math.PI * r;
+        var off = c - ((subDone / subs.length) * c);
+        var allSubDone = (subDone === subs.length);
+        leftControlHtml =
+          '<button type="button" class="step-ring-btn" data-log-id="' + log.logId + '" title="Toggle all steps">' +
+            '<svg class="step-ring-svg" viewBox="0 0 30 30">' +
+              '<circle class="step-ring-track" cx="15" cy="15" r="' + r + '"/>' +
+              '<circle class="step-ring-arc' + (allSubDone ? ' done' : '') + '" cx="15" cy="15" r="' + r + '" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '"/>' +
+            '</svg>' +
+            '<span class="step-ring-label' + (allSubDone ? ' done' : '') + '">' + subDone + '/' + subs.length + '</span>' +
           '</button>';
+      } else {
+        leftControlHtml =
+          '<button type="button" class="task-circle-btn' + (done ? ' checked' : '') + (skip ? ' skipped' : '') + '" data-log-id="' + log.logId + '">' +
+            (done ? '✓' : skip ? '⏸' : '') +
+          '</button>';
+      }
 
-      var subtasksHtml = '';
+      // Subtitle text
+      var subtitleParts = [];
+      if (hasSubs) {
+        subtitleParts.push(subDone + ' of ' + subs.length + ' steps');
+      } else if (done && log.completionTimestamp) {
+        subtitleParts.push('Done at ' + new Date(log.completionTimestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+      }
+      if (descText) {
+        subtitleParts.push(descText);
+      } else if (!hasSubs && !done && hasDescOpt) {
+        subtitleParts.push('Tap icon to add description');
+      } else if (skip && log.notes) {
+        subtitleParts.push(log.notes);
+      } else if (!hasSubs && !done && log.notes) {
+        subtitleParts.push(log.notes);
+      }
+      var subtitleStr = subtitleParts.join(' · ');
+
+      // Right action icon
+      var rightHtml;
+      if (hasSubs) {
+        rightHtml = '<span class="task-right-icon">' + (isExpanded ? '⌃' : '⌄') + '</span>';
+      } else {
+        var rightGlyph = (icon && icon !== '⭐') ? escHtml(icon) : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>';
+        rightHtml = '<button type="button" class="task-right-icon task-right-desc" data-log-id="' + log.logId + '" title="Add description">' + rightGlyph + '</button>';
+      }
+
+      // Expanded subtasks + bottom action buttons (+ Expense, Add description)
+      var expandedHtml = '';
       if (hasSubs && isExpanded) {
-        subtasksHtml =
+        expandedHtml =
           '<div class="subtasks-panel">' +
-            '<div class="subtask-mini-rail"><div class="subtask-mini-fill" style="width:' + subPct + '%"></div></div>' +
             subs.map(function (s) {
               return '<div class="subtask-row" data-log-id="' + log.logId + '" data-sub-id="' + s.id + '">' +
                 '<button type="button" class="subtask-check' + (s.done ? ' done' : '') + '">' + (s.done ? '✓' : '') + '</button>' +
                 '<span class="subtask-name' + (s.done ? ' done' : '') + '">' + escHtml(s.name) + '</span>' +
-                '<button type="button" class="subtask-del-btn" data-log-id="' + log.logId + '" data-sub-id="' + s.id + '" title="Remove subtask">✕</button>' +
+                '<button type="button" class="subtask-del-btn" data-log-id="' + log.logId + '" data-sub-id="' + s.id + '" title="Remove">✕</button>' +
               '</div>';
             }).join('') +
             '<div class="subtask-add-inline" data-log-id="' + log.logId + '">' +
-              '<input type="text" class="subtask-add-input" placeholder="+ Add subtask...">' +
+              '<input type="text" class="subtask-add-input" placeholder="+ Add step...">' +
               '<button type="button" class="subtask-add-btn">Add</button>' +
             '</div>' +
+          '</div>' +
+          '<div class="card-actions-row">' +
+            '<button type="button" class="btn-card-gold btn-card-exp" data-habit-name="' + escHtml(log.taskName) + '">+ Expense</button>' +
+            '<button type="button" class="btn-card-outline btn-card-desc" data-log-id="' + log.logId + '">' + (descText ? 'Edit description' : 'Add description') + '</button>' +
           '</div>';
       }
 
-      return '<div class="task-card' + (done ? ' is-completed' : '') + (skip ? ' is-skipped' : '') + '" data-log-id="' + log.logId + '" data-has-subtasks="' + (hasSubs ? '1' : '0') + '">' +
+      return '<div class="task-card' + (done ? ' is-completed' : '') + (skip ? ' is-skipped' : '') + (isExpanded ? ' is-expanded' : '') + '" data-log-id="' + log.logId + '" data-has-subtasks="' + (hasSubs ? '1' : '0') + '">' +
         '<div class="task-card-main">' +
           '<div class="task-card-left">' +
-            '<button type="button" class="task-checkbox-btn' + (done ? ' checked' : '') + (skip ? ' skipped' : '') + '" data-log-id="' + log.logId + '">' +
-              (done ? '✓' : skip ? '⏸' : '') +
-            '</button>' +
+            leftControlHtml +
             '<div class="task-card-info">' +
               '<div class="task-title-line">' +
-                '<span class="task-icon">' + icon + '</span>' +
                 '<span class="task-name' + (done ? ' strikethrough' : '') + '">' + escHtml(log.taskName) + '</span>' +
-                (isAd ? '<span class="adhoc-tag">Today Only</span>' : '') +
-                (hasSubs ? '<span class="subtask-count-pill' + (subDone === subs.length ? ' all-done' : '') + '" data-log-id="' + log.logId + '">' + subDone + '/' + subs.length + (isExpanded ? ' ▾' : ' ▸') + '</span>' : '') +
+                (isAd ? '<span class="adhoc-tag">Today only</span>' : '') +
               '</div>' +
-              (timeLbl || noteLbl || descLbl ? '<div class="task-subline">' + timeLbl + noteLbl + descLbl + '</div>' : '') +
+              (subtitleStr ? '<div class="task-subtitle' + (skip ? ' muted' : '') + '">' + escHtml(subtitleStr) + '</div>' : '') +
             '</div>' +
           '</div>' +
-          '<div class="task-card-right">' + descBtnHtml + '</div>' +
+          rightHtml +
         '</div>' +
-        subtasksHtml +
+        expandedHtml +
       '</div>';
     },
 
-    // ── CALENDAR VIEW ────────────────────────────────────────
+    // ── CALENDAR & HISTORY VIEW ──────────────────────────────
     _renderCalendar: function () {
       var con = document.getElementById('view-calendar');
       if (!con) return;
       var yr = this.calYear, mo = this.calMonth;
-      var firstDay = new Date(yr, mo, 1).getDay();
+      var rawFirst = new Date(yr, mo, 1).getDay(); // 0=Sun..6=Sat
+      var firstMonOffset = (rawFirst + 6) % 7;     // Monday-first
       var daysInMo = new Date(yr, mo + 1, 0).getDate();
-      var monthName = new Date(yr, mo, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
       var selLogs = db.getLogsForDate(this.selDate);
       var selOvr = db.getOverride(this.selDate);
+      var isSelRest = selOvr.dayType !== 'Normal';
+      var selDone = selLogs.filter(function (l) { return l.status === 'Completed'; }).length;
+      var selSpend = db.expenses.filter(function (e) { return e.date === ui.selDate; })
+        .reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
 
-      var calDays = Array(firstDay).fill('<div class="cal-day empty"></div>').join('');
+      var calDays = Array(firstMonOffset).fill('<div class="cal-day empty"></div>').join('');
       for (var d = 1; d <= daysInMo; d++) {
         var ds = yr + '-' + String(mo + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
         var ovr = db.getOverride(ds);
         var isRest = ovr.dayType !== 'Normal';
         var dayLogs = db.logs.filter(function (l) { return l.date === ds && !l.isAdhoc; });
         var doneCt = dayLogs.filter(function (l) { return l.status === 'Completed'; }).length;
+        var ratio = dayLogs.length > 0 ? (doneCt / dayLogs.length) : 0;
+        var lvlCls = '';
+        if (isRest) lvlCls = ' day-rest';
+        else if (ratio >= 0.85) lvlCls = ' lvl-4';
+        else if (ratio >= 0.55) lvlCls = ' lvl-3';
+        else if (ratio >= 0.25) lvlCls = ' lvl-2';
+        else if (doneCt > 0) lvlCls = ' lvl-1';
         var isSel = ds === this.selDate;
-        calDays += '<div class="cal-day' +
-          (isRest ? ' day-rest' : doneCt > 0 ? ' day-complete' : '') +
-          (isSel ? ' selected' : '') +
-          '" data-date="' + ds + '">' +
-          '<span class="day-number">' + d + '</span>' +
-          '<div class="day-indicator">' + (isRest ? '★' : doneCt > 0 ? String(doneCt) : '') + '</div>' +
-          '</div>';
+
+        calDays += '<button type="button" class="cal-day' + lvlCls + (isSel ? ' selected' : '') + '" data-date="' + ds + '">' + d + '</button>';
       }
 
+      var selDateFormatted = new Date(this.selDate + 'T12:00:00').toLocaleDateString('en-US', {
+        weekday: 'long', day: 'numeric', month: 'short'
+      });
+      var today = todayStr();
+
       con.innerHTML =
-        '<div class="view-header">' +
-        '<h2 class="view-title">History & Calendar</h2>' +
-        '<span class="sub-date">View & log past habits</span>' +
-        '</div>' +
         '<div class="calendar-card">' +
-        '<div class="calendar-header-nav">' +
-        '<button class="cal-nav-btn" id="cal-prev">◀</button>' +
-        '<span class="cal-month-title">' + monthName + '</span>' +
-        '<button class="cal-nav-btn" id="cal-next">▶</button>' +
+          '<div class="calendar-weekdays"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>' +
+          '<div class="calendar-grid">' + calDays + '</div>' +
+          '<div class="hm-legend" style="justify-content:center;margin-top:14px;">' +
+            '<span>None</span>' +
+            '<span class="hm-leg-box" style="background:var(--hm-0);"></span>' +
+            '<span class="hm-leg-box" style="background:var(--hm-1);"></span>' +
+            '<span class="hm-leg-box" style="background:var(--hm-2);"></span>' +
+            '<span class="hm-leg-box" style="background:var(--hm-3);"></span>' +
+            '<span class="hm-leg-box" style="background:var(--hm-4);"></span>' +
+            '<span>All done</span>' +
+            '<span class="hm-leg-box" style="margin-left:8px;background:var(--hm-rest-bg);border:1.5px solid var(--hm-rest-border);"></span>' +
+            '<span>Rest</span>' +
+          '</div>' +
         '</div>' +
-        '<div class="calendar-weekdays"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>' +
-        '<div class="calendar-grid">' + calDays + '</div>' +
+
+        '<div class="history-head-row">' +
+          '<div>' +
+            '<div class="history-date-title">' + selDateFormatted + '</div>' +
+            '<div class="history-date-sub">' + selDone + ' of ' + selLogs.length + ' done · ₹' + Math.round(selSpend).toLocaleString('en-IN') + ' spent</div>' +
+          '</div>' +
+          '<div class="mode-segmented">' +
+            '<button type="button" class="mode-seg-btn' + (!isSelRest ? ' active' : '') + '" data-daymode="Normal">Normal</button>' +
+            '<button type="button" class="mode-seg-btn' + (isSelRest ? ' active' : '') + '" data-daymode="Rest Day">Rest</button>' +
+          '</div>' +
         '</div>' +
-        '<div class="history-detail-card">' +
-        '<div class="history-detail-header">' +
-        '<h3>' + this.selDate + ' &mdash; ' + selOvr.dayType + '</h3>' +
-        '</div>' +
-        '<div class="task-cards-list">' +
-        selLogs.map(function (l) { return ui._taskCardHtml(l, l.isAdhoc); }).join('') +
-        '</div>' +
+
+        '<div class="history-logs-list">' +
+          (selLogs.length > 0 ? selLogs.map(function (l) {
+            var done = l.status === 'Completed';
+            var skip = l.status === 'Skipped';
+            var isMissed = !done && !skip && ui.selDate <= today;
+            var subs = Array.isArray(l.subtasks) ? l.subtasks : [];
+            var subDesc = subs.length > 0
+              ? subs.map(function (s) { return s.name; }).join(', ') + ' · ' + subs.filter(function (s) { return s.done; }).length + ' of ' + subs.length
+              : '';
+            var subLine = l.description || subDesc || (done ? 'Logged on the day' : skip ? (l.notes || 'Rest day') : 'Missed. Tap to log it now');
+            var rightMeta = done && l.completionTimestamp
+              ? '<span class="history-time-right">' + new Date(l.completionTimestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '</span>'
+              : (skip
+                ? '<span class="history-time-right">Rest</span>'
+                : '<span class="history-missed-right">Missed</span>');
+
+            return '<div class="history-log-card' + (isMissed ? ' is-missed' : '') + '" data-hist-log-id="' + l.logId + '">' +
+              '<button type="button" class="task-circle-btn' + (done ? ' checked' : '') + (skip ? ' skipped' : '') + '">' + (done ? '✓' : skip ? '⏸' : '') + '</button>' +
+              '<div class="task-card-info">' +
+                '<div class="task-name' + (done ? ' strikethrough' : '') + '">' + escHtml(l.taskName) + '</div>' +
+                '<div class="task-subtitle">' + escHtml(subLine) + '</div>' +
+              '</div>' +
+              rightMeta +
+            '</div>';
+          }).join('') : '<div class="task-card"><div class="task-subtitle muted">No habits recorded for this date.</div></div>') +
         '</div>';
 
-      con.querySelector('#cal-prev').onclick = function () {
-        ui.calMonth--;
-        if (ui.calMonth < 0) { ui.calMonth = 11; ui.calYear--; }
-        ui._renderCalendar();
-      };
-      con.querySelector('#cal-next').onclick = function () {
-        ui.calMonth++;
-        if (ui.calMonth > 11) { ui.calMonth = 0; ui.calYear++; }
-        ui._renderCalendar();
-      };
       con.querySelectorAll('.cal-day:not(.empty)').forEach(function (el) {
         el.onclick = function () { ui.selDate = el.getAttribute('data-date'); ui._renderCalendar(); };
       });
-      ui._bindTaskCardEvents(con);
+      con.querySelectorAll('.mode-seg-btn').forEach(function (btn) {
+        btn.onclick = function () {
+          db.setOverride(ui.selDate, btn.getAttribute('data-daymode'));
+        };
+      });
+      con.querySelectorAll('.history-log-card').forEach(function (card) {
+        card.onclick = function () {
+          db.toggleTask(card.getAttribute('data-hist-log-id'));
+        };
+      });
     },
 
-    // ── EXPENSES VIEW (Separate & Simple: Item & Amount, Date auto today) ─
+    // ── EXPENSES VIEW ────────────────────────────────────────
     _renderExpenses: function () {
       var con = document.getElementById('view-expenses');
       if (!con) return;
       var today = todayStr();
+      var yesterday = addDays(today, -1);
       var all = db.expenses.slice();
-      var todaySpend = db.getTodaySpend();
-      var totalSpend = db.getTotalSpend();
 
-      con.innerHTML =
-        '<div class="view-header">' +
-        '<div>' +
-        '<h2 class="view-title">Expenses Ledger</h2>' +
-        '<span class="sub-date">Separate standalone financial logging</span>' +
-        '</div>' +
-        '<button class="btn-primary-action btn-red-glow" id="btn-open-exp-modal">+ Quick Log</button>' +
-        '</div>' +
+      var totalSpend = all.reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
+      var habitSpend = all.filter(function (e) { return !!(e.linkedHabit && e.linkedHabit.trim()); })
+        .reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
+      var otherSpend = Math.max(0, totalSpend - habitSpend);
+      var linkedPct = totalSpend > 0 ? Math.round((habitSpend / totalSpend) * 100) : 0;
 
-        // Metric cards with subtle red glow
-        '<div class="expense-metrics-grid">' +
-        '<div class="metric-card glow-card-red">' +
-        '<span class="metric-title">🔥 Today\'s Spend</span>' +
-        '<span class="metric-value red-accent-text">₹' + todaySpend.toFixed(2) + '</span>' +
-        '</div>' +
-        '<div class="metric-card">' +
-        '<span class="metric-title">💳 Total Outlay</span>' +
-        '<span class="metric-value">₹' + totalSpend.toFixed(2) + '</span>' +
-        '</div>' +
-        '<div class="metric-card">' +
-        '<span class="metric-title">📝 Logged Items</span>' +
-        '<span class="metric-value" style="color:var(--silver)">' + all.length + '</span>' +
-        '</div>' +
-        '</div>' +
+      var circ = 2 * Math.PI * 31;
+      var offset = circ - (linkedPct / 100) * circ;
 
-        // Instant Quick-Add Bar right inside the Expense tab:
-        '<div class="quick-expense-box">' +
-        '<div class="quick-exp-header">' +
-        '<span>⚡ Add Expense for <strong>Today (' + today + ')</strong></span>' +
-        '</div>' +
-        '<form id="form-inline-expense" class="quick-exp-form">' +
-        '<input type="text" class="form-input quick-exp-item" id="inline-exp-item" placeholder="Item name (e.g. Coffee, Lunch, Fuel, Gym)" required>' +
-        '<input type="number" step="0.01" min="0.01" class="form-input quick-exp-amount" id="inline-exp-amount" placeholder="₹ Amount" required>' +
-        '<button type="submit" class="btn-primary-action btn-red-glow quick-exp-btn">+ Add</button>' +
-        '</form>' +
-        '</div>' +
+      // Filter chips
+      var catSet = { 'All': true, 'Habit-linked': true, 'General': true };
+      var baseCats = ['Fitness', 'Food', 'Transport', 'Study'];
+      baseCats.forEach(function (c) { catSet[c] = true; });
+      all.forEach(function (e) {
+        var c = (e.category || '').trim();
+        if (c) catSet[c] = true;
+      });
+      var filterKeys = Object.keys(catSet);
 
-        // Ledger of recent items
-        '<div class="ledger-container glow-border-subtle">' +
-        '<div class="ledger-header-row">' +
-        '<span>Item</span>' +
-        '<span>Date</span>' +
-        '<span class="text-right">Amount</span>' +
-        '<span class="text-center">Action</span>' +
-        '</div>' +
-        '<div class="ledger-body">' +
-        (all.length > 0 ? all.map(function (e) {
-          var isToday = (e.date === today);
-          return '<div class="ledger-row">' +
-            '<div class="ledger-item-col">' +
-            '<span class="ledger-item-name">' + (e.item || e.description || 'Expense') + '</span>' +
-            (isToday ? '<span class="today-tag-pill">Today</span>' : '') +
-            '</div>' +
-            '<span class="ledger-date">' + e.date + '</span>' +
-            '<span class="ledger-amount red-accent-amount">₹' + Number(e.amount).toFixed(2) + '</span>' +
-            '<span class="text-center"><button class="btn-delete-expense" data-id="' + e.expenseId + '" title="Delete">✕</button></span>' +
-            '</div>';
-        }).join('') :
-          '<div style="padding:32px;text-align:center;color:var(--text-m);font-size:12px;">No expenses logged yet. Use the quick box above to add your first expense!</div>'
-        ) +
-        '</div>' +
-        '</div>';
+      var filtered = all.filter(function (e) {
+        var f = ui.expenseFilter;
+        var cat = (e.category || db._inferCategory(e.item || '', e.linkedHabit || '')).trim();
+        if (f === 'All') return true;
+        if (f === 'Habit-linked') return !!(e.linkedHabit && e.linkedHabit.trim());
+        if (f === 'General') return !(e.linkedHabit && e.linkedHabit.trim());
+        return cat.toLowerCase() === f.toLowerCase();
+      });
 
-      // Inline quick expense submit
-      var inlineForm = con.querySelector('#form-inline-expense');
-      if (inlineForm) {
-        inlineForm.onsubmit = function (e) {
-          e.preventDefault();
-          var itemInp = con.querySelector('#inline-exp-item');
-          var amtInp = con.querySelector('#inline-exp-amount');
-          var item = itemInp.value.trim();
-          var amt = parseFloat(amtInp.value);
-          if (item && amt > 0) {
-            db.addExpense(item, amt);
-            itemInp.value = '';
-            amtInp.value = '';
-            itemInp.focus();
-            ui._toast('Added ₹' + amt.toFixed(2) + ' for ' + item, 'success');
-          }
-        };
+      // Group filtered expenses by date
+      var groups = [];
+      var groupMap = {};
+      filtered.forEach(function (e) {
+        var dt = e.date || today;
+        if (!groupMap[dt]) {
+          groupMap[dt] = { date: dt, total: 0, items: [] };
+          groups.push(groupMap[dt]);
+        }
+        groupMap[dt].total += (Number(e.amount) || 0);
+        groupMap[dt].items.push(e);
+      });
+
+      function expIcon(cat, linked) {
+        var c = (cat || '').toLowerCase();
+        var cls = linked ? 'gold' : 'indigo';
+        var svg = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
+        if (c === 'fitness') svg = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>';
+        else if (c === 'food') svg = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>';
+        else if (c === 'transport') svg = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="7" rx="2"/><path d="M5 11l2-5h10l2 5"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="16.5" cy="18" r="1.5"/></svg>';
+        else if (c === 'study') svg = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>';
+        return '<div class="exp-icon-tile ' + cls + '">' + svg + '</div>';
       }
 
-      con.querySelector('#btn-open-exp-modal').onclick = function () {
-        ui._openModal('modal-expense');
-      };
+      con.innerHTML =
+        '<div class="hero-ring-card">' +
+          '<div class="ring-wrap">' +
+            '<svg class="ring-svg" viewBox="0 0 78 78">' +
+              '<circle class="ring-track" cx="39" cy="39" r="31"/>' +
+              '<circle class="ring-arc gold" cx="39" cy="39" r="31" stroke-dasharray="' + circ.toFixed(1) + '" stroke-dashoffset="' + offset.toFixed(1) + '"/>' +
+            '</svg>' +
+            '<div class="ring-center"><span class="ring-pct">' + linkedPct + '%</span><span class="ring-sub">linked</span></div>' +
+          '</div>' +
+          '<div class="hero-meta">' +
+            '<div class="hero-big-amount">₹' + Math.round(totalSpend).toLocaleString('en-IN') + '</div>' +
+            '<div class="hero-sub">Total outlay · ' + all.length + ' entr' + (all.length === 1 ? 'y' : 'ies') + '</div>' +
+            '<div class="hero-pills">' +
+              '<span class="pill-gold">Habit ₹' + Math.round(habitSpend).toLocaleString('en-IN') + '</span>' +
+              '<span class="pill-neutral">Other ₹' + Math.round(otherSpend).toLocaleString('en-IN') + '</span>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
 
+        '<div class="exp-filter-row">' +
+          filterKeys.map(function (k) {
+            return '<button type="button" class="filter-chip' + (ui.expenseFilter === k ? ' active' : '') + '" data-exp-filter="' + escHtml(k) + '">' + escHtml(k) + '</button>';
+          }).join('') +
+        '</div>' +
+
+        '<div class="section-head-row">' +
+          '<h2 class="section-heading">Recent</h2>' +
+          '<button type="button" class="btn-gold-outline" id="btn-open-exp-modal">+ Log expense</button>' +
+        '</div>' +
+
+        (groups.length > 0 ? groups.map(function (g) {
+          var dateLbl = g.date === today ? 'Today' : (g.date === yesterday ? 'Yesterday' : g.date);
+          return '<div class="exp-group-header"><span>' + dateLbl + '</span><span>₹' + Math.round(g.total).toLocaleString('en-IN') + '</span></div>' +
+            g.items.map(function (e) {
+              var cat = (e.category || db._inferCategory(e.item || '', e.linkedHabit || '')).trim();
+              var linked = (e.linkedHabit || '').trim();
+              var subTxt = cat + ' · ' + (linked ? ('linked to ' + linked) : 'general');
+              return '<div class="exp-item-card">' +
+                expIcon(cat, !!linked) +
+                '<div class="exp-item-info">' +
+                  '<div class="exp-item-name">' + escHtml(e.item || e.description || 'Expense') + '</div>' +
+                  '<div class="exp-item-sub">' + escHtml(subTxt) + '</div>' +
+                '</div>' +
+                '<span class="exp-item-amt">₹' + Math.round(Number(e.amount) || 0).toLocaleString('en-IN') + '</span>' +
+                '<button type="button" class="btn-delete-expense" data-id="' + e.expenseId + '" title="Delete">✕</button>' +
+              '</div>';
+            }).join('');
+        }).join('') : '<div class="task-card"><div class="task-subtitle muted">No expenses logged yet. Tap + Log expense above.</div></div>');
+
+      con.querySelectorAll('.filter-chip').forEach(function (chip) {
+        chip.onclick = function () {
+          ui.expenseFilter = chip.getAttribute('data-exp-filter');
+          ui._renderExpenses();
+        };
+      });
+      con.querySelector('#btn-open-exp-modal').onclick = function () { ui._openModal('modal-expense'); };
       con.querySelectorAll('.btn-delete-expense').forEach(function (btn) {
         btn.onclick = function () { db.deleteExpense(btn.getAttribute('data-id')); };
       });
@@ -1582,70 +1748,149 @@
     _renderAnalytics: function () {
       var con = document.getElementById('view-analytics');
       if (!con) return;
+      var today = todayStr();
       var st = db.getStreaks();
       var totalLogs = db.logs.filter(function (l) { return !l.isAdhoc; });
       var totalDone = totalLogs.filter(function (l) { return l.status === 'Completed'; }).length;
       var rate = totalLogs.length > 0 ? Math.round((totalDone / totalLogs.length) * 100) : 0;
-      var totalSpend = db.getTotalSpend();
+
+      // 1. 16-week Habit Consistency Heatmap HTML
+      var colsHtml = '';
+      for (var c = 15; c >= 0; c--) {
+        var cells = '';
+        for (var r = 6; r >= 0; r--) {
+          var daysAgo = c * 7 + r;
+          var d2 = new Date(today + 'T12:00:00');
+          d2.setDate(d2.getDate() - daysAgo);
+          var ds2 = d2.getFullYear() + '-' + String(d2.getMonth() + 1).padStart(2, '0') + '-' + String(d2.getDate()).padStart(2, '0');
+          var dayLogs = db.logs.filter(function (l) { return l.date === ds2 && !l.isAdhoc; });
+          var ovr = db.getOverride(ds2);
+          var isRest = ovr.dayType !== 'Normal';
+          var dDone = dayLogs.filter(function (l) { return l.status === 'Completed'; }).length;
+          var ratio = dayLogs.length > 0 ? (dDone / dayLogs.length) : 0;
+          var cls = '';
+          if (isRest) cls = ' rest';
+          else if (ratio >= 0.85) cls = ' l4';
+          else if (ratio >= 0.55) cls = ' l3';
+          else if (ratio >= 0.25) cls = ' l2';
+          else if (dDone > 0) cls = ' l1';
+          cells += '<div class="hm-cell' + cls + '" title="' + ds2 + '"></div>';
+        }
+        colsHtml += '<div class="hm-col">' + cells + '</div>';
+      }
+
+      // 2. This Week (Monday..Sunday)
+      var nowD = new Date(today + 'T12:00:00');
+      var monDiff = (nowD.getDay() + 6) % 7;
+      var dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+      var weekBarsHtml = dayLetters.map(function (lbl, idx) {
+        var wd = new Date(nowD);
+        wd.setDate(nowD.getDate() - monDiff + idx);
+        var wds = wd.getFullYear() + '-' + String(wd.getMonth() + 1).padStart(2, '0') + '-' + String(wd.getDate()).padStart(2, '0');
+        var wLogs = db.logs.filter(function (l) { return l.date === wds && !l.isAdhoc; });
+        var wOvr = db.getOverride(wds);
+        var wRest = wOvr.dayType !== 'Normal';
+        var wDone = wLogs.filter(function (l) { return l.status === 'Completed'; }).length;
+        var wPct = wLogs.length > 0 ? Math.round((wDone / wLogs.length) * 100) : 0;
+        var barCls = wRest ? ' rest' : (wPct === 0 ? ' empty' : (wPct < 55 ? ' gold' : ''));
+        var valLabel = wRest ? 'Rest' : (wPct > 0 ? String(wPct) : '0');
+        var heightPx = wRest ? 6 : Math.max(4, Math.round((wPct / 100) * 62));
+
+        return '<div class="wbar-col">' +
+          '<span class="wbar-val">' + valLabel + '</span>' +
+          '<div class="wbar-fill' + barCls + '" style="height:' + heightPx + 'px;"></div>' +
+          '<span class="wbar-lbl">' + lbl + '</span>' +
+        '</div>';
+      }).join('');
+
+      // 3. Where Money Goes (Category Breakdown Donut)
+      var catTotals = {};
+      var expTotal = 0;
+      db.expenses.forEach(function (e) {
+        var amt = Number(e.amount) || 0;
+        if (amt <= 0) return;
+        var cat = (e.category || db._inferCategory(e.item || '', e.linkedHabit || '')).trim();
+        if (cat === 'General') cat = 'Other';
+        catTotals[cat] = (catTotals[cat] || 0) + amt;
+        expTotal += amt;
+      });
+      var catEntries = Object.keys(catTotals).map(function (k) {
+        return { name: k, amount: catTotals[k], pct: expTotal > 0 ? Math.round((catTotals[k] / expTotal) * 100) : 0 };
+      }).sort(function (a, b) { return b.amount - a.amount; }).slice(0, 4);
+
+      var palette = ['#EAB308', '#4EBA8B', '#5246E8', '#818CF8'];
+      var dR = 34, dCirc = 2 * Math.PI * dR, accOffset = 0;
+      var donutSegs = '';
+      if (expTotal > 0) {
+        donutSegs = catEntries.map(function (ce, idx) {
+          var len = (ce.amount / expTotal) * dCirc;
+          var seg = '<circle cx="46" cy="46" r="' + dR + '" fill="none" stroke="' + palette[idx % palette.length] + '" stroke-width="14" stroke-dasharray="' + len.toFixed(1) + ' ' + dCirc.toFixed(1) + '" stroke-dashoffset="' + (-accOffset).toFixed(1) + '"/>';
+          accOffset += len;
+          return seg;
+        }).join('');
+      } else {
+        donutSegs = '<circle cx="46" cy="46" r="' + dR + '" fill="none" stroke="var(--ring-track)" stroke-width="14"/>';
+      }
 
       con.innerHTML =
-        '<div class="view-header">' +
-        '<h2 class="view-title">Performance Analytics</h2>' +
-        '<span class="sub-date">Habit consistency & expenditure trends</span>' +
+        '<div class="analytics-3col">' +
+          '<div class="stat-mini-card gold">' +
+            '<span class="stat-mini-label">Current streak</span>' +
+            '<span class="stat-mini-val">' + st.current + ' days</span>' +
+          '</div>' +
+          '<div class="stat-mini-card">' +
+            '<span class="stat-mini-label">Best streak</span>' +
+            '<span class="stat-mini-val">' + st.best + ' days</span>' +
+          '</div>' +
+          '<div class="stat-mini-card celadon">' +
+            '<span class="stat-mini-label">Completion</span>' +
+            '<span class="stat-mini-val">' + rate + '%</span>' +
+          '</div>' +
         '</div>' +
-        '<div class="analytics-hero-grid">' +
-        '<div class="streak-card current glow-red-box">' +
-        '<div class="streak-icon-wrap glow-flame">🔥</div>' +
-        '<div class="streak-details">' +
-        '<span class="streak-val red-neon-val">' + st.current + ' Days</span>' +
-        '<span class="streak-title">Current Active Streak</span>' +
-        '</div>' +
-        '</div>' +
-        '<div class="streak-card best">' +
-        '<div class="streak-icon-wrap">🏆</div>' +
-        '<div class="streak-details">' +
-        '<span class="streak-val best">' + st.best + ' Days</span>' +
-        '<span class="streak-title">All-Time Best Streak</span>' +
-        '</div>' +
-        '</div>' +
-        '</div>' +
-        '<div class="analytics-hero-grid" style="margin-bottom:14px;">' +
-        '<div class="streak-card">' +
-        '<div class="streak-icon-wrap">✅</div>' +
-        '<div class="streak-details">' +
-        '<span class="streak-val" style="color:var(--emerald)">' + totalDone + '</span>' +
-        '<span class="streak-title">Total Habits Done</span>' +
-        '</div>' +
-        '</div>' +
-        '<div class="streak-card">' +
-        '<div class="streak-icon-wrap">💳</div>' +
-        '<div class="streak-details">' +
-        '<span class="streak-val red-neon-val">₹' + totalSpend.toFixed(2) + '</span>' +
-        '<span class="streak-title">Total Money Logged</span>' +
-        '</div>' +
-        '</div>' +
-        '</div>' +
-        '<div class="chart-panel">' +
-        '<h3 class="panel-title" style="margin-bottom:10px;">Consistency Heatmap — Last 13 Weeks</h3>' +
-        '<div class="canvas-wrapper"><canvas id="chart-heatmap" height="110"></canvas></div>' +
-        '</div>' +
-        '<div class="chart-panel" style="margin-bottom:14px;">' +
-        '<h3 class="panel-title" style="margin-bottom:10px;">Weekly Completion Rate</h3>' +
-        '<div class="canvas-wrapper"><canvas id="chart-bars" height="150"></canvas></div>' +
-        '</div>' +
-        '<div class="chart-panel glow-card-red">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
-        '<h3 class="panel-title">14-Day Expenditure Trend</h3>' +
-        '<span style="font-size:10px;color:var(--red-neon)">● Daily Spend (₹)</span>' +
-        '</div>' +
-        '<div class="canvas-wrapper"><canvas id="chart-trend" height="160"></canvas></div>' +
-        '</div>';
 
-      setTimeout(function () {
-        analytics.drawHeatmap('chart-heatmap');
-        analytics.drawBars('chart-bars');
-        analytics.drawTrend('chart-trend');
-      }, 40);
+        '<div class="chart-panel">' +
+          '<div class="panel-head-row">' +
+            '<h3 class="panel-title">Habit consistency</h3>' +
+            '<span class="panel-meta">16 weeks</span>' +
+          '</div>' +
+          '<div class="hm-grid">' + colsHtml + '</div>' +
+          '<div class="hm-legend">' +
+            '<span>Less</span>' +
+            '<span class="hm-leg-box" style="background:var(--hm-0);"></span>' +
+            '<span class="hm-leg-box" style="background:var(--hm-1);"></span>' +
+            '<span class="hm-leg-box" style="background:var(--hm-2);"></span>' +
+            '<span class="hm-leg-box" style="background:var(--hm-3);"></span>' +
+            '<span class="hm-leg-box" style="background:var(--hm-4);"></span>' +
+            '<span>More</span>' +
+            '<span class="hm-leg-box" style="margin-left:10px;background:var(--hm-rest-bg);border:1.5px solid var(--hm-rest-border);"></span>' +
+            '<span>Rest day</span>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="chart-panel">' +
+          '<div class="panel-head-row">' +
+            '<h3 class="panel-title">This week</h3>' +
+            '<span class="panel-meta">% of habits done</span>' +
+          '</div>' +
+          '<div class="weekly-bars">' + weekBarsHtml + '</div>' +
+        '</div>' +
+
+        '<div class="chart-panel">' +
+          '<div class="panel-head-row">' +
+            '<h3 class="panel-title">Where money goes</h3>' +
+          '</div>' +
+          '<div class="donut-row">' +
+            '<svg width="92" height="92" viewBox="0 0 92 92" style="transform:rotate(-90deg);flex-shrink:0;">' + donutSegs + '</svg>' +
+            '<div class="donut-legend">' +
+              (catEntries.length > 0 ? catEntries.map(function (ce, idx) {
+                return '<div class="donut-leg-item">' +
+                  '<div class="donut-leg-left"><span class="donut-dot" style="background:' + palette[idx % palette.length] + ';"></span><span>' + escHtml(ce.name) + '</span></div>' +
+                  '<span class="donut-leg-pct">' + ce.pct + '%</span>' +
+                '</div>';
+              }).join('') : '<div class="task-subtitle muted">Log expenses to see category breakdown</div>') +
+            '</div>' +
+          '</div>' +
+        '</div>';
     },
 
     // ── WIDGETS VIEW ─────────────────────────────────────────
@@ -1665,23 +1910,13 @@
       var isAndroid = (ui.widgetStyle === 'android');
 
       con.innerHTML =
-        '<div class="view-header">' +
-        '<div>' +
-        '<h2 class="view-title">Interactive Home Screen Widgets</h2>' +
-        '<span class="sub-date">Live 1-Tap Checkboxes &amp; Quick-Add Spend (Click tasks to toggle)</span>' +
-        '</div>' +
-        '<div style="display:flex;gap:6px;">' +
-        '<button class="sim-tab-btn' + (isAndroid ? ' active' : '') + '" id="btn-style-android">🤖 Android (Material You)</button>' +
-        '<button class="sim-tab-btn' + (!isAndroid ? ' active' : '') + '" id="btn-style-ios">🍎 iOS 17+ (Glassmorphism)</button>' +
-        '</div>' +
-        '</div>' +
         '<div class="widgets-layout-grid">' +
-        '<div class="sim-phone-outer glow-phone">' +
-        '<div class="sim-device-header">' +
-        '<span style="font-size:10px;font-weight:600;color:var(--silver-d);">' + (isAndroid ? 'Android 14 Launcher' : 'iOS 17 Home Screen') + '</span>' +
-        '<span style="font-size:9.5px;color:var(--text-m);">' + today + '</span>' +
-        '</div>' +
-        '<div class="widget-phone-screen ' + (isAndroid ? 'mode-android' : 'mode-ios') + '">' +
+          '<div class="sim-phone-outer">' +
+            '<div class="sim-mode-bar">' +
+              '<button type="button" class="sim-tab-btn' + (isAndroid ? ' active' : '') + '" id="btn-style-android">🤖 Android</button>' +
+              '<button type="button" class="sim-tab-btn' + (!isAndroid ? ' active' : '') + '" id="btn-style-ios">🍎 iOS 17+</button>' +
+            '</div>' +
+            '<div class="widget-phone-screen ' + (isAndroid ? 'mode-android' : 'mode-ios') + '">' +
         '<!-- Widget 1: Habit Tracker Widget -->' +
         '<div class="widget-box widget-habit-box">' +
         '<div class="widget-title-row">' +
@@ -1692,14 +1927,24 @@
         '<span class="widget-badge-progress">' + done + ' / ' + logs.length + ' (' + pct + '%)</span>' +
         '</div>' +
         '<div class="widget-tasks-list">' +
-        logs.slice(0, 5).map(function (l) {
+        logs.map(function (l) {
           var isCompleted = l.status === 'Completed';
+          var subs = Array.isArray(l.subtasks) ? l.subtasks : [];
+          var subDone = subs.filter(function (s) { return s.done; }).length;
+          var subBadge = subs.length > 0 ? ' (' + subDone + '/' + subs.length + ')' : '';
+          var descBadge = l.description ? ' • ' + l.description : '';
+          var subRows = subs.map(function (s) {
+            return '<div class="widget-subtask-interactive" data-log-id="' + l.logId + '" data-sub-id="' + s.id + '" title="Tap to toggle subtask">' +
+              '<div class="widget-sub-check-box' + (s.done ? ' is-done' : '') + '">' + (s.done ? '✓' : '') + '</div>' +
+              '<span class="widget-sub-label' + (s.done ? ' text-strikethrough' : '') + '">' + escHtml(s.name) + '</span>' +
+              '</div>';
+          }).join('');
           return '<div class="widget-task-interactive" data-log-id="' + l.logId + '" title="Tap to toggle">' +
             '<div class="widget-check-box' + (isCompleted ? ' is-done' : '') + '">' +
             (isCompleted ? '✓' : '') +
             '</div>' +
-            '<span class="widget-task-label' + (isCompleted ? ' text-strikethrough' : '') + '">' + l.taskName + '</span>' +
-            '</div>';
+            '<span class="widget-task-label' + (isCompleted ? ' text-strikethrough' : '') + '">' + escHtml(l.taskName + subBadge + descBadge) + '</span>' +
+            '</div>' + subRows;
         }).join('') +
         '</div>' +
         '<div class="widget-progress-rail">' +
@@ -1707,19 +1952,16 @@
         '</div>' +
         '</div>' +
         '<!-- Widget 2: Standalone Expense Tracker Widget -->' +
-        '<div class="widget-box widget-expense-box glow-card-red">' +
-        '<div class="widget-title-row">' +
-        '<div style="display:flex;align-items:center;gap:6px;">' +
-        '<span style="font-size:14px;">💳</span>' +
-        '<span class="widget-title">Today\'s Spend</span>' +
-        '</div>' +
-        '<span class="widget-badge-red">Live Total</span>' +
-        '</div>' +
-        '<div class="widget-expense-amount red-accent-text">₹' + spend.toFixed(2) + '</div>' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">' +
-        '<span style="font-size:9.5px;color:var(--text-m);">' + (db.expenses.filter(function (e) { return e.date === today; }).length) + ' items today</span>' +
-        '<button class="widget-action-btn btn-red-glow" id="widget-add-exp-btn">+ Add Expense</button>' +
-        '</div>' +
+        '<div class="widget-box widget-expense-box">' +
+          '<div class="widget-title-row">' +
+            '<span class="widget-title">💳 Today\'s Spend</span>' +
+            '<span class="pill-gold" style="padding:2px 8px;font-size:10px;">Live</span>' +
+          '</div>' +
+          '<div class="widget-expense-amount">₹' + spend.toFixed(0) + '</div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">' +
+            '<span style="font-size:10.5px;color:#98D8B8;">' + (db.expenses.filter(function (e) { return e.date === today; }).length) + ' items today</span>' +
+            '<button type="button" class="btn-gold-outline" id="widget-add-exp-btn">+ Add expense</button>' +
+          '</div>' +
         '</div>' +
         '</div>' +
         '</div>' +
@@ -1746,6 +1988,12 @@
           e.stopPropagation();
           var logId = row.getAttribute('data-log-id');
           db.toggleTask(logId);
+        };
+      });
+      con.querySelectorAll('.widget-subtask-interactive').forEach(function (row) {
+        row.onclick = function (e) {
+          e.stopPropagation();
+          db.toggleSubtask(row.getAttribute('data-log-id'), row.getAttribute('data-sub-id'));
         };
       });
 
@@ -1925,12 +2173,53 @@
                 targetLog.status = newStatus;
                 targetLog.completionTimestamp = (newStatus === 'Completed' ? new Date().toISOString() : null);
                 if (newStatus === 'Pending') targetLog.notes = '';
+                if (Array.isArray(targetLog.subtasks) && targetLog.subtasks.length > 0) {
+                  var markAll = (newStatus === 'Completed');
+                  targetLog.subtasks.forEach(function (s) { s.done = markAll; });
+                }
                 changed = true;
               }
             }
           }
           if (typeof window.AndroidBridge.clearPendingToggles === 'function') {
             window.AndroidBridge.clearPendingToggles();
+          }
+        }
+      }
+
+      // 2b. Ingest any individual subtask toggles clicked directly on home screen widget
+      if (typeof window.AndroidBridge.getPendingSubtaskToggles === 'function') {
+        var subTogglesStr = window.AndroidBridge.getPendingSubtaskToggles();
+        if (subTogglesStr && subTogglesStr !== '{}') {
+          var subToggles = JSON.parse(subTogglesStr);
+          for (var skey in subToggles) {
+            var sval = subToggles[skey];
+            if (!sval) continue;
+            var tLog = db.logs.find(function (l) {
+              if (l.logId === sval.logId) return true;
+              if (sval.taskId && l.date === today && l.taskId === sval.taskId) return true;
+              if (sval.taskName && l.date === today && l.taskName === sval.taskName) return true;
+              return false;
+            });
+            if (tLog && Array.isArray(tLog.subtasks)) {
+              var subItem = tLog.subtasks.find(function (s) {
+                return s.id === sval.subId || (sval.subName && s.name === sval.subName);
+              });
+              if (subItem && subItem.done !== !!sval.done) {
+                subItem.done = !!sval.done;
+                changed = true;
+              }
+              var allSubDone = tLog.subtasks.length > 0 && tLog.subtasks.every(function (s) { return s.done; });
+              var desiredParentStatus = allSubDone ? 'Completed' : 'Pending';
+              if (tLog.status !== desiredParentStatus) {
+                tLog.status = desiredParentStatus;
+                tLog.completionTimestamp = allSubDone ? new Date().toISOString() : null;
+                changed = true;
+              }
+            }
+          }
+          if (typeof window.AndroidBridge.clearPendingSubtaskToggles === 'function') {
+            window.AndroidBridge.clearPendingSubtaskToggles();
           }
         }
       }

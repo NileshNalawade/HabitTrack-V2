@@ -14,7 +14,8 @@ import com.habittracker.data.WidgetDataHelper
 
 /**
  * Android RemoteViews Interactive Habit Tracker Widget
- * Shows ALL habits (recurring + today-only), Day Type selector, + Today Only popup, and 1-tap toggles.
+ * Shows ALL habits (recurring + today-only), nested interactive subtasks, Day Type selector,
+ * + Today Only popup, and 1-tap toggles.
  */
 class HabitWidgetProvider : AppWidgetProvider() {
 
@@ -74,14 +75,15 @@ class HabitWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.btn_widget_today_only, todayOnlyPendingIntent)
 
-            // 4. Render Tasks for today or empty state
+            // 4. Render Tasks + Nested Interactive Subtasks
             views.removeAllViews(R.id.widget_task_container)
 
             if (todayData.tasks.isEmpty()) {
                 val emptyView = RemoteViews(context.packageName, R.layout.widget_empty_state_row)
                 views.addView(R.id.widget_task_container, emptyView)
             } else {
-                todayData.tasks.forEachIndexed { idx, task ->
+                var reqCounter = 3000
+                todayData.tasks.forEach { task ->
                     val rowView = RemoteViews(context.packageName, R.layout.widget_task_row_item)
                     val prefix = if (task.isAdhoc) "📌 " else ""
                     val subTag = if (task.subSummary.isNotEmpty()) " (${task.subSummary})" else ""
@@ -92,7 +94,6 @@ class HabitWidgetProvider : AppWidgetProvider() {
                     val checkIcon = if (task.isCompleted) R.drawable.ic_check_circle else R.drawable.ic_circle_outline
                     rowView.setImageViewResource(R.id.widget_item_btn_check, checkIcon)
 
-                    // Explicitly set or clear strikethrough & color (never leave Rest Day tasks struck through)
                     if (task.isCompleted) {
                         rowView.setInt(
                             R.id.widget_item_text,
@@ -115,7 +116,7 @@ class HabitWidgetProvider : AppWidgetProvider() {
                     }
                     val pendingIntent = PendingIntent.getBroadcast(
                         context,
-                        3000 + idx,
+                        reqCounter++,
                         intent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
@@ -123,6 +124,44 @@ class HabitWidgetProvider : AppWidgetProvider() {
                     rowView.setOnClickPendingIntent(R.id.widget_item_text, pendingIntent)
 
                     views.addView(R.id.widget_task_container, rowView)
+
+                    // Render nested interactive subtask rows right underneath the main task
+                    task.subtasks.forEach { sub ->
+                        val subView = RemoteViews(context.packageName, R.layout.widget_subtask_row_item)
+                        subView.setTextViewText(R.id.widget_sub_text, sub.name)
+
+                        val subIcon = if (sub.done) R.drawable.ic_check_circle else R.drawable.ic_circle_outline
+                        subView.setImageViewResource(R.id.widget_sub_btn_check, subIcon)
+
+                        if (sub.done) {
+                            subView.setInt(
+                                R.id.widget_sub_text,
+                                "setPaintFlags",
+                                Paint.ANTI_ALIAS_FLAG or Paint.STRIKE_THRU_TEXT_FLAG
+                            )
+                            subView.setTextColor(R.id.widget_sub_text, Color.parseColor("#7899A0"))
+                        } else {
+                            subView.setInt(R.id.widget_sub_text, "setPaintFlags", Paint.ANTI_ALIAS_FLAG)
+                            subView.setTextColor(R.id.widget_sub_text, Color.parseColor("#ACE1C8"))
+                        }
+
+                        val subIntent = Intent(context, WidgetActionReceiver::class.java).apply {
+                            action = WidgetActionReceiver.ACTION_TOGGLE_SUBTASK
+                            data = Uri.parse("habittrack://widget/subtask/${task.logId}/${sub.id}")
+                            putExtra(WidgetActionReceiver.EXTRA_LOG_ID, task.logId)
+                            putExtra(WidgetActionReceiver.EXTRA_SUB_ID, sub.id)
+                        }
+                        val subPending = PendingIntent.getBroadcast(
+                            context,
+                            reqCounter++,
+                            subIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                        subView.setOnClickPendingIntent(R.id.widget_sub_btn_check, subPending)
+                        subView.setOnClickPendingIntent(R.id.widget_sub_text, subPending)
+
+                        views.addView(R.id.widget_task_container, subView)
+                    }
                 }
             }
 

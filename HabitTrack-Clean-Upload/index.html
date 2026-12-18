@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport"
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#07090F">
+  <meta name="theme-color" content="#08091A">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="HabitTrack">
@@ -19,39 +19,31 @@
 
 <body>
 
-  <!-- Top Application Header -->
+  <!-- Dynamic Top Header -->
   <header class="app-topbar">
-    <div class="brand-section">
-      <div class="brand-icon-box">
-        <img src="icons/icon-192.png" alt="HabitTrack Logo" class="brand-logo-img">
+    <div class="topbar-left">
+      <button class="header-back-btn" id="btn-header-back" style="display:none;" aria-label="Back to Today">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <div class="header-icon-tile" id="header-icon-tile">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
       </div>
-      <div>
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <h1 class="brand-title">HabitTrack</h1>
-          <span class="brand-pill">100% Offline</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Live Streak & Spend Badges -->
-    <div class="topbar-stats">
-      <div class="topbar-stat-item streak-stat">
-        <span class="topbar-stat-label">🔥 Streak</span>
-        <span class="topbar-stat-val streak" id="header-streak-count">0d</span>
-      </div>
-      <div class="topbar-stat-item">
-        <span class="topbar-stat-label">🏆 Best</span>
-        <span class="topbar-stat-val" id="header-best-streak">0d</span>
-      </div>
-      <div class="topbar-stat-item spend-stat">
-        <span class="topbar-stat-label">💳 Today's Spend</span>
-        <span class="topbar-stat-val spend-val" id="header-today-spend">₹0.00</span>
+      <div class="header-title-wrap">
+        <h1 class="header-title" id="header-view-title">Today</h1>
+        <span class="header-subtitle" id="header-view-sub">Loading...</span>
       </div>
     </div>
 
-    <!-- Sandwich Menu Toggle Button -->
     <div class="topbar-actions">
-      <button class="btn-topbar sandwich-btn" id="btn-menu-toggle" aria-label="Open Navigation Menu" title="Menu">
+      <!-- Calendar Month Nav (only shown on History view) -->
+      <div class="header-cal-nav" id="header-cal-nav" style="display:none;">
+        <button class="cal-hdr-btn" id="hdr-cal-prev" aria-label="Previous Month">‹</button>
+        <span class="cal-hdr-month" id="hdr-cal-month">Dec 2026</span>
+        <button class="cal-hdr-btn" id="hdr-cal-next" aria-label="Next Month">›</button>
+      </div>
+
+      <!-- Sandwich Menu Toggle Button -->
+      <button class="sandwich-btn" id="btn-menu-toggle" aria-label="Open Navigation Menu" title="Menu">
         <span class="sandwich-line"></span>
         <span class="sandwich-line"></span>
         <span class="sandwich-line"></span>
@@ -64,7 +56,9 @@
   <aside class="sandwich-drawer" id="sandwich-drawer">
     <div class="drawer-header">
       <div class="drawer-brand">
-        <span class="drawer-brand-icon">⚡</span>
+        <div class="header-icon-tile drawer-brand-tile">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="#F5C842" stroke="#F5C842" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </div>
         <span class="drawer-brand-title">Menu &amp; Tools</span>
       </div>
       <button class="drawer-close-btn" id="btn-menu-close" aria-label="Close Menu">✕</button>
@@ -72,104 +66,111 @@
 
     <!-- Sync status pill inside drawer -->
     <div class="drawer-sync-box">
-      <div class="sync-pill synced" id="sync-status-pill">
-        <span class="sync-dot active"></span> Excel Synced
+      <div class="sync-pill-row">
+        <span class="sync-dot active"></span>
+        <span class="sync-status-title" id="sync-status-pill">Excel synced</span>
       </div>
       <span class="sync-time" id="sync-time-label">Auto-saved to Habit_Expense_Tracker.xlsx</span>
     </div>
 
-    <div class="drawer-divider"></div>
-
     <nav class="drawer-menu-list">
       <button class="drawer-item" id="btn-nav-calendar" data-drawer-tab="calendar">
-        <span class="drawer-item-icon">📅</span>
+        <span class="drawer-icon-box indigo">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        </span>
         <div class="drawer-item-text">
           <span class="drawer-item-label">History &amp; Calendar</span>
-          <span class="drawer-item-sub">View &amp; log past habits</span>
+          <span class="drawer-item-sub">View and log past habits</span>
         </div>
       </button>
 
       <button class="drawer-item" id="btn-nav-widgets" data-drawer-tab="widgets">
-        <span class="drawer-item-icon">📱</span>
+        <span class="drawer-icon-box indigo">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        </span>
         <div class="drawer-item-text">
           <span class="drawer-item-label">Widgets</span>
-          <span class="drawer-item-sub">Interactive home screen widgets</span>
+          <span class="drawer-item-sub">Home screen widgets</span>
         </div>
       </button>
 
       <div class="drawer-divider"></div>
 
       <button class="drawer-item" id="btn-theme-toggle">
-        <span class="drawer-item-icon">🌙</span>
+        <span class="drawer-icon-box indigo" id="theme-icon-box">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </span>
         <div class="drawer-item-text">
-          <span class="drawer-item-label">Toggle Theme</span>
-          <span class="drawer-item-sub">Switch between Light &amp; Dark</span>
+          <span class="drawer-item-label">Theme</span>
+          <span class="drawer-item-sub" id="theme-sub-label">Dark is on. Switch to light</span>
         </div>
+        <span class="theme-switch-pill on" id="theme-switch-pill"><span class="theme-switch-knob"></span></span>
       </button>
 
       <button class="drawer-item" id="btn-manage-master">
-        <span class="drawer-item-icon">⚙️</span>
+        <span class="drawer-icon-box indigo">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        </span>
         <div class="drawer-item-text">
-          <span class="drawer-item-label">Master Habits</span>
-          <span class="drawer-item-sub">Manage recurring habit list</span>
+          <span class="drawer-item-label">Master habits</span>
+          <span class="drawer-item-sub">Manage recurring habits and steps</span>
         </div>
       </button>
 
       <button class="drawer-item" id="btn-download-xlsx">
-        <span class="drawer-item-icon">📥</span>
+        <span class="drawer-icon-box green">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </span>
         <div class="drawer-item-text">
           <span class="drawer-item-label">Export .xlsx</span>
-          <span class="drawer-item-sub">Download master 4-sheet Excel workbook</span>
+          <span class="drawer-item-sub">Download the 4-sheet workbook</span>
         </div>
       </button>
 
       <button class="drawer-item" id="btn-bind-file">
-        <span class="drawer-item-icon">💾</span>
+        <span class="drawer-icon-box green">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+        </span>
         <div class="drawer-item-text">
-          <span class="drawer-item-label">Bind Disk</span>
-          <span class="drawer-item-sub">Direct file write via File System API</span>
+          <span class="drawer-item-label">Bind to disk</span>
+          <span class="drawer-item-sub">Write straight to a file you pick</span>
         </div>
       </button>
 
       <button class="drawer-item" id="btn-import-modal">
-        <span class="drawer-item-icon">📤</span>
+        <span class="drawer-icon-box green">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </span>
         <div class="drawer-item-text">
-          <span class="drawer-item-label">Import Data</span>
-          <span class="drawer-item-sub">Import from Excel or CSV backup</span>
+          <span class="drawer-item-label">Import data</span>
+          <span class="drawer-item-sub">From Excel, CSV or JSON backup</span>
         </div>
       </button>
 
       <div class="drawer-divider"></div>
 
       <button class="drawer-item text-danger" id="btn-reset-data">
-        <span class="drawer-item-icon">🗑️</span>
+        <span class="drawer-icon-box danger">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        </span>
         <div class="drawer-item-text">
-          <span class="drawer-item-label">Reset All Data</span>
-          <span class="drawer-item-sub">Clear all records and start streaks from Day 0</span>
+          <span class="drawer-item-label">Reset all data</span>
+          <span class="drawer-item-sub">Clear records and restart streaks at day 0</span>
         </div>
       </button>
     </nav>
 
     <div class="drawer-footer">
-      <span>HabitTrack v2.5 • 100% Offline</span>
+      <span>HabitTrack v2.8 • 100% offline</span>
     </div>
   </aside>
 
   <!-- Main View Container -->
   <main class="app-main">
-    <!-- View 1: Today -->
     <section class="view-container active" id="view-today"></section>
-
-    <!-- View 2: Calendar & History -->
     <section class="view-container" id="view-calendar"></section>
-
-    <!-- View 3: Expenses Ledger -->
     <section class="view-container" id="view-expenses"></section>
-
-    <!-- View 4: Analytics & Visual Charts -->
     <section class="view-container" id="view-analytics"></section>
-
-    <!-- View 5: Interactive Widgets Simulator & Native Code -->
     <section class="view-container" id="view-widgets"></section>
   </main>
 
@@ -177,15 +178,21 @@
   <nav class="bottom-nav-bar">
     <div class="nav-container">
       <button class="bottom-nav-item active" data-tab="today">
-        <span class="nav-icon">📋</span>
+        <span class="nav-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="17" y2="12"/><line x1="4" y1="17" x2="14" y2="17"/></svg>
+        </span>
         <span class="nav-label">Today</span>
       </button>
       <button class="bottom-nav-item" data-tab="expenses">
-        <span class="nav-icon">💳</span>
+        <span class="nav-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2.5"/><path d="M2 10h20"/><path d="M16 14h2"/></svg>
+        </span>
         <span class="nav-label">Expenses</span>
       </button>
       <button class="bottom-nav-item" data-tab="analytics">
-        <span class="nav-icon">📊</span>
+        <span class="nav-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="20" x2="6" y2="13"/><line x1="12" y1="20" x2="12" y2="5"/><line x1="18" y1="20" x2="18" y2="10"/></svg>
+        </span>
         <span class="nav-label">Analytics</span>
       </button>
     </div>
@@ -199,13 +206,13 @@
   <div class="modal-overlay" id="modal-adhoc">
     <div class="modal-dialog">
       <div class="modal-header">
-        <h3 class="modal-title">Add Single-Day Ad-Hoc Task</h3>
+        <h3 class="modal-title">Add Today-Only Task</h3>
         <button class="btn-modal-close">&times;</button>
       </div>
       <form id="form-adhoc-task">
         <div class="modal-body">
-          <p class="form-label" style="margin-bottom: 12px; color: var(--blue-l);">
-            ⚡ Single-day tasks are unique to this date and do not pollute your recurring master schedule.
+          <p class="form-hint">
+            Single-day tasks apply only to the chosen date and keep your recurring habits intact.
           </p>
           <div class="form-group">
             <label class="form-label">Date</label>
@@ -213,61 +220,73 @@
           </div>
           <div class="form-group">
             <label class="form-label">Task Name</label>
-            <input type="text" class="form-input" id="adhoc-name-input" placeholder="e.g. Schedule Doctor Appointment"
-              required>
+            <input type="text" class="form-input" id="adhoc-name-input" placeholder="e.g. Call doctor, Buy groceries" required>
           </div>
           <div class="form-group">
-            <label class="form-label">Notes / Details (Optional)</label>
-            <textarea class="form-textarea" id="adhoc-notes-input" rows="2"
-              placeholder="Specific notes for today only..."></textarea>
+            <label class="form-label">Notes (Optional)</label>
+            <textarea class="form-textarea" id="adhoc-notes-input" rows="2" placeholder="Specific details for today..."></textarea>
           </div>
           <div class="form-group">
-            <label class="form-label">Subtasks (Optional — comma or new line separated)</label>
-            <textarea class="form-textarea" id="adhoc-subtasks-input" rows="2"
-              placeholder="e.g. Warmup, Main Set, Cool down"></textarea>
+            <label class="form-label">Subtasks (Optional — comma or line separated)</label>
+            <textarea class="form-textarea" id="adhoc-subtasks-input" rows="2" placeholder="e.g. Step 1, Step 2, Step 3"></textarea>
           </div>
           <label class="checkbox-row">
             <input type="checkbox" id="adhoc-has-desc">
-            <span>📝 Descriptioned task (show "Add Description" button)</span>
+            <span>Descriptioned task (show "Add description" button)</span>
           </label>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn-secondary-action btn-modal-close">Cancel</button>
-          <button type="submit" class="btn-primary-action">+ Add to Today</button>
+          <button type="submit" class="btn-primary-action">+ Add to today</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Modal 2: Log Expense (Standalone, Auto-today date, Item & Amount only) -->
+  <!-- Modal 2: Log Expense (Supports Category + Optional Habit Link) -->
   <div class="modal-overlay" id="modal-expense">
-    <div class="modal-dialog glow-red-modal">
+    <div class="modal-dialog glow-gold-modal">
       <div class="modal-header">
-        <h3 class="modal-title" id="expense-modal-title">💳 Quick Log Expense</h3>
+        <h3 class="modal-title" id="expense-modal-title">Log Expense</h3>
         <button class="btn-modal-close">&times;</button>
       </div>
       <form id="form-add-expense">
         <div class="modal-body">
           <div class="auto-date-badge">
             <span class="auto-date-dot"></span>
-            <span>Date automatically set to <strong>Today</strong> (<span id="modal-today-date-text"></span>)</span>
+            <span>Date set to <strong>Today</strong> (<span id="modal-today-date-text"></span>)</span>
           </div>
           <div class="form-group">
             <label class="form-label">Item / Expense Name</label>
-            <input type="text" class="form-input" id="exp-item-input"
-              placeholder="e.g. Coffee, Groceries, Fuel, Gym fee" required autofocus>
+            <input type="text" class="form-input" id="exp-item-input" placeholder="e.g. Protein shake, Filter coffee, Auto" required autofocus>
           </div>
-          <div class="form-group">
-            <label class="form-label">Amount (₹)</label>
-            <input type="number" step="0.01" min="0.01" class="form-input" id="exp-amount-input" placeholder="₹ 0.00"
-              required>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="form-group">
+              <label class="form-label">Amount (₹)</label>
+              <input type="number" step="0.01" min="0.01" class="form-input" id="exp-amount-input" placeholder="0.00" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Category</label>
+              <select class="form-select" id="exp-category-input">
+                <option value="General">General</option>
+                <option value="Fitness">Fitness</option>
+                <option value="Food">Food</option>
+                <option value="Transport">Transport</option>
+                <option value="Study">Study</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Link to Habit (Optional)</label>
+            <select class="form-select" id="exp-habit-link-input">
+              <option value="">General (not linked)</option>
+            </select>
           </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn-secondary-action btn-modal-close">Cancel</button>
-          <button type="submit" class="btn-primary-action btn-red-glow">
-            + Save Expense
-          </button>
+          <button type="submit" class="btn-primary-action btn-gold-pill">+ Save expense</button>
         </div>
       </form>
     </div>
@@ -275,32 +294,28 @@
 
   <!-- Modal 3: Manage Recurring Master Habits -->
   <div class="modal-overlay" id="modal-master-tasks">
-    <div class="modal-dialog" style="max-width: 580px;">
+    <div class="modal-dialog" style="max-width: 560px;">
       <div class="modal-header">
-        <h3 class="modal-title">⚙️ Master Recurring Habits</h3>
+        <h3 class="modal-title">Master Recurring Habits</h3>
         <button class="btn-modal-close">&times;</button>
       </div>
       <div class="modal-body">
-        <p class="form-label" style="margin-bottom: 12px; text-transform: none; color: var(--text-s);">
-          These daily habits auto-populate into your checklist every day at 00:00.
-        </p>
-
+        <p class="form-hint">Daily habits auto-populate into your checklist every day at 00:00.</p>
         <div class="master-tasks-list" id="master-tasks-list"></div>
 
-        <hr style="border: 0; border-top: 1px solid var(--b2); margin: 16px 0;">
+        <hr class="modal-hr">
 
-        <h4 id="master-form-heading" style="font-size: 13px; font-weight: 500; margin-bottom: 10px; color: var(--blue-l);">+ Add New Recurring
-          Habit</h4>
+        <h4 id="master-form-heading" class="modal-subheading">+ Add New Recurring Habit</h4>
         <form id="form-add-master-task">
           <input type="hidden" id="master-edit-id" value="">
           <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin-bottom: 10px;">
             <div class="form-group" style="margin: 0;">
               <label class="form-label">Habit Name</label>
-              <input type="text" class="form-input" id="master-name-input" placeholder="e.g. Gym, Meditation 15m" required>
+              <input type="text" class="form-input" id="master-name-input" placeholder="e.g. Gym workout, Meditation 15m" required>
             </div>
             <div class="form-group" style="margin: 0;">
               <label class="form-label">Icon</label>
-              <input type="text" class="form-input" id="master-icon-input" placeholder="🧘" value="⭐">
+              <input type="text" class="form-input" id="master-icon-input" placeholder="⭐" value="⭐">
             </div>
           </div>
           <div class="form-group" style="margin-bottom: 10px;">
@@ -312,19 +327,16 @@
             </select>
           </div>
           <div class="form-group" style="margin-bottom: 10px;">
-            <label class="form-label">Subtasks (Optional — comma or new line separated)</label>
-            <textarea class="form-textarea" id="master-subtasks-input" rows="2"
-              placeholder="e.g. Warmup, Chest Press, Cardio (leave blank for standard task)"></textarea>
+            <label class="form-label">Subtasks (Optional — comma or line separated)</label>
+            <textarea class="form-textarea" id="master-subtasks-input" rows="2" placeholder="e.g. Warmup, Chest press, Cardio"></textarea>
           </div>
           <label class="checkbox-row" style="margin-bottom: 14px;">
             <input type="checkbox" id="master-has-desc">
-            <span>📝 Descriptioned task (optional "Add Description" to log what you did)</span>
+            <span>Descriptioned task (show "Add description" to log what you did)</span>
           </label>
           <div style="display:flex;gap:8px;">
             <button type="button" class="btn-secondary-action" id="btn-cancel-edit-master" style="display:none;">Cancel</button>
-            <button type="submit" class="btn-primary-action" id="btn-submit-master" style="flex:1; justify-content: center;">
-              Save Recurring Habit
-            </button>
+            <button type="submit" class="btn-primary-action" id="btn-submit-master" style="flex:1; justify-content: center;">Save Recurring Habit</button>
           </div>
         </form>
       </div>
@@ -335,18 +347,15 @@
   <div class="modal-overlay" id="modal-import">
     <div class="modal-dialog">
       <div class="modal-header">
-        <h3 class="modal-title">📤 Import & Sync Data</h3>
+        <h3 class="modal-title">Import &amp; Sync Data</h3>
         <button class="btn-modal-close">&times;</button>
       </div>
       <div class="modal-body">
-        <p class="form-label" style="margin-bottom: 14px; text-transform: none; color: var(--text-s);">
-          Upload your JSON backup or spreadsheet file to restore or synchronize your local database.
-        </p>
-
+        <p class="form-hint">Upload your JSON backup file to restore or synchronize your local database.</p>
         <div class="dropzone-box" id="excel-dropzone">
           <div class="dropzone-icon">📊</div>
-          <div class="dropzone-text">Click or Drag & Drop File Here</div>
-          <div class="dropzone-sub">Supports .json, .xlsx, and .csv (100% offline parsing)</div>
+          <div class="dropzone-text">Click or Drag &amp; Drop File Here</div>
+          <div class="dropzone-sub">Supports .json (100% offline parsing)</div>
           <input type="file" id="excel-file-input" accept=".xlsx,.csv,.json" style="display: none;">
         </div>
       </div>
@@ -358,9 +367,9 @@
 
   <!-- Modal 5: Activity Description ("What did you do?") -->
   <div class="modal-overlay" id="modal-task-description">
-    <div class="modal-dialog glow-red-modal">
+    <div class="modal-dialog glow-gold-modal">
       <div class="modal-header">
-        <h3 class="modal-title">📝 What Did You Do?</h3>
+        <h3 class="modal-title">What did you do?</h3>
         <button class="btn-modal-close">&times;</button>
       </div>
       <form id="form-task-description">
@@ -375,15 +384,14 @@
             <div class="desc-chips-wrap" id="desc-recent-chips"></div>
           </div>
           <div class="form-group" style="margin-bottom:4px;">
-            <label class="form-label">Activity Description (Optional)</label>
-            <textarea class="form-textarea" id="desc-modal-input" rows="3"
-              placeholder="e.g. Chest & Triceps, Legs, 5km run, Chapters 1-3..."></textarea>
+            <label class="form-label">Description (Optional)</label>
+            <textarea class="form-textarea" id="desc-modal-input" rows="3" placeholder="e.g. Chest & Triceps, Legs, Chapters 4-6..."></textarea>
           </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn-secondary-action" id="btn-clear-desc">Clear</button>
           <button type="button" class="btn-secondary-action btn-modal-close">Cancel</button>
-          <button type="submit" class="btn-primary-action btn-red-glow">Save Description</button>
+          <button type="submit" class="btn-primary-action btn-gold-pill">Save description</button>
         </div>
       </form>
     </div>
@@ -392,23 +400,21 @@
   <!-- Floating Toast Notifications -->
   <div class="toast-container" id="toast-container"></div>
 
-  <!-- Main Application Script (Self-contained, offline-first bundle) -->
-  <script src="js/bundle.js?v=2.6.0"></script>
+  <script src="js/bundle.js?v=2.8.0"></script>
   <script>
-    // Clean up any stale Service Worker caches from previous installations
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(function (registrations) {
         for (var i = 0; i < registrations.length; i++) {
           registrations[i].unregister();
         }
-      }).catch(function () { });
+      }).catch(function () {});
     }
     if ('caches' in window) {
       caches.keys().then(function (names) {
         for (var i = 0; i < names.length; i++) {
           caches.delete(names[i]);
         }
-      }).catch(function () { });
+      }).catch(function () {});
     }
   </script>
 </body>
